@@ -7,6 +7,7 @@ import { initMediaKeys, restore, toggle, next, prev, applyVolume, seekBy, volume
 import { PlayerBar } from './components/PlayerBar'
 import { openPlayer, closePlayer } from './state/ui'
 import { NowPlaying } from './components/NowPlaying'
+import { DesktopLyrics } from './components/DesktopLyrics'
 import { Icon } from './components/Icon'
 import { LensDefs } from './components/ui'
 import { MiniPlayer } from './components/MiniPlayer'
@@ -28,7 +29,27 @@ const NAV_STEP = 48 // item height 44 + gap 4
 
 function setMini(on: boolean): void { useStore.getState().set({ mini: on }); window.nota.setMini(on) }
 
+function DesktopLyricsApp() {
+  useEffect(() => {
+    const mq = window.matchMedia('(prefers-color-scheme: light)')
+    let mode: 'system' | 'light' | 'dark' = 'system'
+    const apply = (): void => {
+      const light = mode === 'system' ? mq.matches : mode === 'light'
+      document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark')
+    }
+    apply()
+    mq.addEventListener('change', apply)
+    void window.nota.storeGet().then((d) => {
+      const s = (d as { settings?: { themeMode?: 'system' | 'light' | 'dark' } })?.settings
+      if (s?.themeMode) { mode = s.themeMode; apply() }
+    })
+    return () => mq.removeEventListener('change', apply)
+  }, [])
+  return <DesktopLyrics />
+}
+
 export function App() {
+  if (new URLSearchParams(location.search).has('desktopLyrics')) return <DesktopLyricsApp />
   const tab = useStore((s) => s.tab)
   const setTab = (t: (typeof TABS)[number][0]): void => {
     const s = useStore.getState()

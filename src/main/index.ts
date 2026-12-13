@@ -45,6 +45,7 @@ if (!process.env['NOTA_SMOKE'] && !app.requestSingleInstanceLock()) app.quit()
 app.on('second-instance', () => { if (win) { if (!win.isVisible()) win.show(); if (win.isMinimized()) win.restore(); win.focus() } })
 
 let win: BrowserWindow | null = null
+let lyricsWin: BrowserWindow | null = null
 let tray: Tray | null = null
 let quitting = false
 let closeToTray = false
@@ -103,6 +104,47 @@ function setMini(on: boolean): void {
     if (miniPrev.maximized) win.maximize()
     miniPrev = null
   }
+}
+
+const sendLyricsState = (open: boolean): void => {
+  if (win && !win.isDestroyed()) win.webContents.send('lyrics:window:state', open)
+}
+
+function toggleDesktopLyrics(): boolean {
+  if (lyricsWin && !lyricsWin.isDestroyed()) {
+    lyricsWin.close()
+    return false
+  }
+  const wa = screen.getPrimaryDisplay().workArea
+  const width = 680, height = 140
+  lyricsWin = new BrowserWindow({
+    width,
+    height,
+    x: Math.round(wa.x + (wa.width - width) / 2),
+    y: Math.round(wa.y + wa.height - height - 30),
+    minWidth: 360,
+    minHeight: 90,
+    frame: false,
+    transparent: true,
+    backgroundColor: '#00000000',
+    backgroundMaterial: 'acrylic',
+    alwaysOnTop: true,
+    skipTaskbar: true,
+    resizable: true,
+    icon: iconPath(),
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, backgroundThrottling: !process.env['NOTA_SMOKE'] }
+  })
+  lyricsWin.setAlwaysOnTop(true, 'floating')
+  lyricsWin.on('closed', () => { lyricsWin = null; sendLyricsState(false) })
+  if (process.env['ELECTRON_RENDERER_URL']) {
+    const u = new URL(process.env['ELECTRON_RENDERER_URL'])
+    u.searchParams.set('desktopLyrics', '1')
+    lyricsWin.loadURL(u.toString())
+  } else {
+    lyricsWin.loadFile(join(__dirname, '../renderer/index.html'), { query: { desktopLyrics: '1' } })
+  }
+  sendLyricsState(true)
+  return true
 }
 
 const winStatePath = (): string => join(app.getPath('userData'), 'window.json')
@@ -172,6 +214,10 @@ function createWindow(): void {
       if (!trayNotified && Notification.isSupported()) { trayNotified = true; new Notification({ title: 'Nota is still running', body: 'Music keeps playing from the system tray. Right-click the tray icon to quit.' }).show() }
     }
   })
+  win.on('closed', () => {
+    if (lyricsWin && !lyricsWin.isDestroyed()) lyricsWin.close()
+    win = null
+  })
   win.webContents.setWindowOpenHandler(({ url }) => {
     openExternalSafe(url)
     return { action: 'deny' }
@@ -221,6 +267,7 @@ app.whenReady().then(() => {
     updateTray()
   })
   ipcMain.on('window:mini', (_e, on: boolean) => setMini(!!on))
+  ipcMain.handle('lyrics:window:toggle', () => toggleDesktopLyrics())
   ipcMain.handle('cache:stats', cacheStats)
   ipcMain.handle('cache:clear', async () => { await clearCache() })
   ipcMain.on('cache:limit', (_e, mb: number) => setCacheLimitMb(Number(mb) || 0))

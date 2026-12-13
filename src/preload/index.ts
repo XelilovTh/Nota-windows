@@ -39,6 +39,12 @@ const api = {
   setCloseToTray: (on: boolean): void => ipcRenderer.send('settings:tray', on),
   playerState: (s: { title: string; artist: string; playing: boolean }): void => ipcRenderer.send('player:state', s),
   setMini: (on: boolean): void => ipcRenderer.send('window:mini', on),
+  toggleDesktopLyrics: (): Promise<boolean> => ipcRenderer.invoke('lyrics:window:toggle'),
+  onDesktopLyricsChange: (cb: (open: boolean) => void): (() => void) => {
+    const fn = (_e: Electron.IpcRendererEvent, open: boolean): void => cb(open)
+    ipcRenderer.on('lyrics:window:state', fn)
+    return () => { ipcRenderer.removeListener('lyrics:window:state', fn) }
+  },
   cacheStats: (): Promise<{ bytes: number; files: number }> => ipcRenderer.invoke('cache:stats'),
   clearCache: (): Promise<void> => ipcRenderer.invoke('cache:clear'),
   setCacheLimit: (mb: number): void => ipcRenderer.send('cache:limit', mb),

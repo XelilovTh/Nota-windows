@@ -12,6 +12,7 @@ const LANGS = ['English', 'Russian', 'Azerbaijani', 'Turkish']
 
 export function LyricsPanel({ track }: { track: Track }) {
   const pos = useStore((s) => s.positionMs)
+  const playing = useStore((s) => s.playing)
   const offline = useStore((s) => s.offline)
   const [lyrics, setLyrics] = useState<Lyrics | null>(null)
   const [loading, setLoading] = useState(true)
@@ -21,9 +22,15 @@ export function LyricsPanel({ track }: { track: Track }) {
   const [lang, setLang] = useState<string | null>(null)
   const [busy, setBusy] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'lang' | 'ai' | null>(null)
+  const [readingAhead, setReadingAhead] = useState(false)
   const box = useRef<HTMLDivElement>(null)
   const moreBtn = useRef<HTMLButtonElement>(null)
   const [more, setMore] = useState<DOMRect | null>(null)
+  const wordRefs = useRef<(HTMLSpanElement | null)[]>([])
+  const clockRef = useRef({ base: 0, at: 0, playing: false })
+  const springRef = useRef({ y: 0, v: 0, target: 0, raf: 0 })
+  const readTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const channelRef = useRef<BroadcastChannel | null>(null)
 
   const load = (fresh: boolean): (() => void) => {
     let alive = true
@@ -37,12 +44,108 @@ export function LyricsPanel({ track }: { track: Track }) {
   useEffect(() => { if (offset) localStorage.setItem(`lyoff:${track.id}`, String(offset)); else localStorage.removeItem(`lyoff:${track.id}`) }, [offset, track.id])
 
   const idx = lyrics ? activeLine(lyrics, pos + offset) : -1
-  // Scroll only the lyrics box (scrollIntoView would also move the whole overlay).
+  clockRef.current = { base: pos + offset, at: performance.now(), playing }
+
+  // Broadcast synced lyrics state to the optional Desktop Lyrics window.
+  useEffect(() => {
+    const ch = new BroadcastChannel('nota-lyrics')
+    channelRef.current = ch
+    return () => { ch.close(); channelRef.current = null }
+  }, [])
+  useEffect(() => {
+    channelRef.current?.postMessage({
+      title: track.title,
+      artist: track.artist,
+      lines: lyrics?.lines ?? [],
+      activeIdx: idx,
+      time: pos + offset,
+      playing
+    })
+  }, [track.title, track.artist, lyrics, idx, pos, offset, playing])
+
+  // Spring-physics scroll to keep the active line centered without CSS smooth-scroll jitter.
   useEffect(() => {
     const b = box.current
     const el = b?.querySelector('.ly.on') as HTMLElement | null
-    if (b && el) b.scrollTo({ top: el.offsetTop - b.clientHeight / 2 + el.clientHeight / 2, behavior: 'smooth' })
-  }, [idx])
+    if (!b || !el || readingAhead) return
+    const target = Math.max(0, Math.min(b.scrollHeight - b.clientHeight, el.offsetTop - b.clientHeight / 2 + el.clientHeight / 2))
+    if (matchMedia('(prefers-reduced-motion: reduce)').matches) { b.scrollTop = target; return }
+    const sp = springRef.current
+    sp.y = b.scrollTop
+    sp.target = target
+    cancelAnimationFrame(sp.raf)
+    const step = (): void => {
+      const force = (sp.target - sp.y) * 0.14
+      sp.v = (sp.v + force) * 0.72
+      sp.y += sp.v
+      b.scrollTop = sp.y
+      if (Math.abs(sp.target - sp.y) < 0.5 && Math.abs(sp.v) < 0.5) { b.scrollTop = sp.target; return }
+      sp.raf = requestAnimationFrame(step)
+    }
+    sp.raf = requestAnimationFrame(step)
+    return () => cancelAnimationFrame(sp.raf)
+  }, [idx, readingAhead])
+
+  // 60fps word-by-word karaoke sweep via --p CSS variable (no React re-renders per frame).
+  const activeWords = idx >= 0 ? lyrics?.lines[idx]?.words : undefined
+  const nextLineTime = idx >= 0 ? lyrics?.lines[idx + 1]?.timeMs : lyrics?.lines[0]?.timeMs
+  useEffect(() => {
+    if (!activeWords?.length) return
+    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches
+    const updateWords = (nowMs: number): void => {
+      for (let j = 0; j < activeWords.length; j++) {
+        const el = wordRefs.current[j]
+        if (!el) continue
+        const w = activeWords[j]
+        const end = activeWords[j + 1]?.timeMs ?? nextLineTime ?? w.timeMs + 600
+        const dur = Math.max(1, end - w.timeMs)
+        const p = reduced
+          ? (w.timeMs <= nowMs ? 100 : 0)
+          : Math.max(0, Math.min(100, ((nowMs - w.timeMs) / dur) * 100))
+        el.style.setProperty('--p', `${p.toFixed(1)}%`)
+        el.classList.toggle('long', !reduced && dur >= 700 && p > 8 && p < 98)
+      }
+    }
+    updateWords(clockRef.current.base)
+    if (!playing || reduced) return
+    let raf = 0
+    const tick = (): void => {
+      const { base, at, playing: pl } = clockRef.current
+      if (pl) updateWords(base + (performance.now() - at))
+      raf = requestAnimationFrame(tick)
+    }
+    raf = requestAnimationFrame(tick)
+    return () => cancelAnimationFrame(raf)
+  }, [idx, activeWords, nextLineTime, playing, pos, offset])
+
+  const markReadingAhead = (): void => {
+    setReadingAhead(true)
+    clearTimeout(readTimer.current)
+    readTimer.current = setTimeout(() => setReadingAhead(false), 1600)
+  }
+
+  // Instrumental / intro breathing dots during >= 4s gaps before the next synced line.
+  const nowMs = pos + offset
+  const introGap = !!(lyrics?.synced && lyrics.lines.length && idx < 0 && lyrics.lines[0].timeMs >= 4000 && nowMs < lyrics.lines[0].timeMs)
+  const introProg = introGap && lyrics ? Math.max(0, Math.min(1, nowMs / lyrics.lines[0].timeMs)) : 0
+  const interludeGap = (() => {
+    if (!lyrics?.synced || idx < 0 || !lyrics.lines[idx + 1]) return null
+    const curL = lyrics.lines[idx]
+    const nxtL = lyrics.lines[idx + 1]
+    if (nxtL.timeMs - curL.timeMs < 4000) return null
+    const gapStart = curL.words?.length ? curL.words[curL.words.length - 1].timeMs + 900 : curL.timeMs + 2500
+    if (nowMs < gapStart || nxtL.timeMs - gapStart < 2000) return null
+    return Math.max(0, Math.min(1, (nowMs - gapStart) / (nxtL.timeMs - gapStart)))
+  })()
+
+  const renderDots = (prog: number) => (
+    <div className="ly-dots" aria-hidden>
+      {[0, 1, 2].map((d) => {
+        const fill = Math.max(0, Math.min(1, (prog - d / 3) * 3))
+        return <span key={d} className={fill > 0.05 ? 'on' : ''} style={{ ['--dp' as string]: fill }} />
+      })}
+    </div>
+  )
 
   const pickFile = (): void => {
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.lrc,.txt'
@@ -98,7 +201,7 @@ export function LyricsPanel({ track }: { track: Track }) {
         </Popover>
       )}
       {busy && <p className="muted small">{busy}</p>}
-      <div className="ly-body" ref={box}>
+      <div className={`ly-body ${readingAhead ? 'reading-ahead' : ''}`} ref={box} onWheel={markReadingAhead} onPointerDown={markReadingAhead}>
         {loading && <><div className="skeleton" /><div className="skeleton" style={{ width: '80%' }} /><div className="skeleton" style={{ width: '65%' }} /></>}
         {!loading && !lyrics && (
           <div className="ly-note">
@@ -110,12 +213,16 @@ export function LyricsPanel({ track }: { track: Track }) {
             </div>
           </div>
         )}
+        {introGap && renderDots(introProg)}
         {lyrics?.lines.map((l, i) => (
-          <div key={i} className={`ly ${i === idx ? 'on' : ''}`} style={{ ['--d' as string]: idx < 0 ? 3 : Math.abs(i - idx) }} onClick={() => lyrics.synced && seek(Math.max(0, l.timeMs - offset))}>
-            {l.words && i === idx
-              ? l.words.map((w, j) => <span key={j} className={w.timeMs <= pos + offset ? 'wd on' : 'wd'}>{w.text} </span>)
-              : l.text}
-            {tr?.[i] && !sameText(tr[i], l.text) && <div className="ly-tr">{tr[i]}</div>}
+          <div key={i}>
+            <div className={`ly ${i === idx ? 'on' : ''}`} style={{ ['--d' as string]: idx < 0 ? 3 : Math.abs(i - idx) }} onClick={() => lyrics.synced && seek(Math.max(0, l.timeMs - offset))}>
+              {l.words && i === idx
+                ? l.words.map((w, j) => <span key={j} style={{ display: 'inline' }}><span ref={(el) => { wordRefs.current[j] = el }} className={w.timeMs <= nowMs ? 'wd on' : 'wd'}>{w.text}</span>{j < l.words!.length - 1 ? ' ' : ''}</span>)
+                : l.text}
+              {tr?.[i] && !sameText(tr[i], l.text) && <div className="ly-tr">{tr[i]}</div>}
+            </div>
+            {i === idx && interludeGap != null && renderDots(interludeGap)}
           </div>
         ))}
       </div>

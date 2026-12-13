@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from 'react'
 import { useStore, current, toggleFavorite, remember, persist, openAlbum, openArtist, freePlaylistName, downloadOffline, removeDownload } from '../state/store'
-import { toggle, next, prev, seek, jumpTo, setVolume, removeFromQueue, clearUpcoming, toggleMute, moveInQueue, saveQueueAsPlaylist } from '../state/player'
+import { toggle, next, prev, seek, jumpTo, setVolume, removeFromQueue, clearUpcoming, toggleMute, moveInQueue, saveQueueAsPlaylist, getAnalyser } from '../state/player'
 import { useSleep } from '../state/sleep'
 import { Art } from './Art'
 import { GlassDialog } from './Glass'
 import { LyricsPanel } from './LyricsPanel'
+import { MeshBg } from './MeshBg'
 import { Icon } from './Icon'
 import { Range, Segmented } from './ui'
 import { Visualizer } from './Visualizer'
@@ -22,10 +23,14 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
   const [sleepOpen, setSleepOpen] = useState(false)
   const [saveOpen, setSaveOpen] = useState(false)
   const [saveName, setSaveName] = useState('')
+  const [focus, setFocus] = useState(false)
+  const [idle, setIdle] = useState(false)
+  const [dlOpen, setDlOpen] = useState(false)
   const [, tick] = useState(0)
   const [drag, setDrag] = useState<number | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
   const art = useRef<HTMLDivElement>(null)
+  const idleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const morph = canMorph()
   // The cover leans toward the pointer (a little parallax, resets when it leaves).
   const tilt = (e: React.PointerEvent): void => {
@@ -41,6 +46,47 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
     const id = setInterval(() => tick((n) => n + 1), 15_000)
     return () => clearInterval(id)
   }, [sleep.endsAt])
+
+  // Sync Desktop Lyrics window open state.
+  useEffect(() => window.nota.onDesktopLyricsChange(setDlOpen), [])
+
+  // Focus/Cinema mode: auto-fade controls after 3s of pointer inactivity.
+  const wakeControls = (): void => {
+    if (!focus) return
+    setIdle(false)
+    clearTimeout(idleTimer.current)
+    idleTimer.current = setTimeout(() => setIdle(true), 3000)
+  }
+  useEffect(() => {
+    if (!focus) { setIdle(false); clearTimeout(idleTimer.current); return }
+    idleTimer.current = setTimeout(() => setIdle(true), 3000)
+    return () => clearTimeout(idleTimer.current)
+  }, [focus])
+
+  // Bass-reactive cover halo: smoothly lerp low-frequency energy into --bass on .np-art.
+  useEffect(() => {
+    const el = art.current
+    if (!s.playing || matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      el?.style.setProperty('--bass', '0')
+      return
+    }
+    let raf = 0
+    let bass = 0
+    let buf: Uint8Array<ArrayBuffer> | null = null
+    const step = (): void => {
+      const an = getAnalyser()
+      if (an && art.current) {
+        if (!buf || buf.length !== an.frequencyBinCount) buf = new Uint8Array(an.frequencyBinCount)
+        an.getByteFrequencyData(buf)
+        const raw = ((buf[0] ?? 0) + (buf[1] ?? 0) + (buf[2] ?? 0) + (buf[3] ?? 0)) / (4 * 255)
+        bass = bass * 0.82 + raw * 0.18
+        art.current.style.setProperty('--bass', bass.toFixed(3))
+      }
+      raf = requestAnimationFrame(step)
+    }
+    raf = requestAnimationFrame(step)
+    return () => { cancelAnimationFrame(raf); art.current?.style.setProperty('--bass', '0') }
+  }, [s.playing, t?.id])
   if (!t) return null
   const pct = s.durationMs ? (s.positionMs / s.durationMs) * 100 : 0
   const left = sleep.endsAt ? Math.max(1, Math.ceil((sleep.endsAt - Date.now()) / 60000)) : 0
@@ -49,11 +95,13 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
   const cycleRepeat = (): void => { s.set({ repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' }); void persist() }
 
   return (
-    <div className={`np ${morph ? '' : closing ? 'np-out' : 'np-in'}`} onAnimationEnd={(e) => { if (closing && e.target === e.currentTarget) onClosed() }}>
-      {t.artworkUrl && <div className="np-bg" style={{ backgroundImage: `url(${t.artworkUrl})` }} />}
+    <div className={`np ${morph ? '' : closing ? 'np-out' : 'np-in'} ${focus ? 'focus' : ''} ${focus && idle ? 'idle' : ''}`}
+      onPointerMove={wakeControls} onPointerDown={wakeControls}
+      onAnimationEnd={(e) => { if (closing && e.target === e.currentTarget) onClosed() }}>
+      <MeshBg art={t.artworkUrl ?? undefined} className="np-bg-canvas" />
       <button className="np-close" onClick={onClose} title="Close (Esc)" aria-label="Close player"><Icon name="down" size={24} /></button>
       <div className="np-left" onPointerMove={tilt} onPointerLeave={untilt}>
-        <div ref={art} className={`np-art ${s.playing ? '' : 'paused'}`}><Art track={t} size={350} vt="np-art" /></div>
+        <div ref={art} className={`np-art ${s.playing ? '' : 'paused'}`}><div key={t.id} className="np-art-swap"><Art track={t} size={350} vt="np-art" /></div></div>
         <div className="np-title title">{t.title}</div>
         <div className="muted">
           {s.buffering ? 'Loading…' : !t.isOnline ? (
@@ -90,8 +138,12 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
         </div>
       </div>
       <div className="np-right">
-        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
-          <Segmented value={panel} onChange={setPanel} options={[['lyrics', 'Lyrics'], ['queue', 'Up next']]} />
+        <div className="np-right-head">
+          <Segmented value={panel} onChange={(v) => { setPanel(v); if (v === 'queue') setFocus(false) }} options={[['lyrics', 'Lyrics'], ['queue', 'Up next']]} />
+          {panel === 'lyrics' && <div className="queue-actions">
+            <button className={`btn-ghost ${dlOpen ? 'on' : ''}`} aria-pressed={dlOpen} title="Desktop lyrics window" onClick={() => void window.nota.toggleDesktopLyrics().then(setDlOpen)}><Icon name="lyricsWindow" size={16} />Desktop</button>
+            <button className={`btn-ghost ${focus ? 'on' : ''}`} aria-pressed={focus} title="Focus mode" onClick={() => { setFocus((f) => !f); setIdle(false) }}><Icon name="focus" size={16} />{focus ? 'Exit focus' : 'Focus'}</button>
+          </div>}
           {panel === 'queue' && s.queue.length > 0 && <div className="queue-actions">
             <button className="btn-ghost" title="Save the queue as a playlist" onClick={() => { setSaveName(freePlaylistName('Queue')); setSaveOpen(true) }}><Icon name="save" size={16} />Save</button>
             {s.queue.length > 1 && <button className="btn-ghost" onClick={clearUpcoming}>Clear queue</button>}</div>}
