@@ -255,7 +255,8 @@ input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.3); margin-to
 .ly-dots span:nth-child(3) { animation-delay: .6s; }
 .ly-dots span.on { background: var(--accent); box-shadow: 0 0 12px color-mix(in srgb, var(--accent) 65%, transparent); }
 .ly-tr { font-size: 17px; font-weight: 450; color: var(--on-surface-variant); margin-top: 3px; letter-spacing: 0; }
-.ly-note { display: flex; flex-direction: column; align-items: flex-start; gap: 12px; padding: 6px 4px; }
+.ly-note { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 14px; padding: 18px 8px; max-width: 440px; margin: 0 auto; }
+.ly-note .row-form { justify-content: center; }
 .queue.ly-body { padding: 8px 0; scroll-behavior: auto; }
 
 /* ============ dialogs, menus, toast (floating glass) ============ */

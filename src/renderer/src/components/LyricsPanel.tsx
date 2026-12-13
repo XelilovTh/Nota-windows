@@ -7,6 +7,7 @@ import { activeLine, fetchLyrics, importLrc, saveLyrics, forgetLyrics, parseLrc,
 import { GlassDialog } from './Glass'
 import { Icon } from './Icon'
 import { Popover } from './ui'
+import { EmptyLyricsArt } from './empty-lyrics'
 
 const LANGS = ['English', 'Russian', 'Azerbaijani', 'Turkish']
 
@@ -205,6 +206,7 @@ export function LyricsPanel({ track }: { track: Track }) {
         {loading && <><div className="skeleton" /><div className="skeleton" style={{ width: '80%' }} /><div className="skeleton" style={{ width: '65%' }} /></>}
         {!loading && !lyrics && (
           <div className="ly-note">
+            <EmptyLyricsArt seed={`${track.id}-${track.title}`} />
             <p className="muted">{netError ? "Couldn't reach the lyrics services. Check your connection." : /^unknown artist$/i.test(track.artist) ? 'This song has no artist tag, so Nota cannot search for its lyrics. Add the artist with “Edit info”, or import a .lrc file.' : 'No lyrics for this song.'}</p>
             <div className="row-form wrap">
               <button className="btn" onClick={() => load(true)}><Icon name="refresh" size={16} />Search online again</button>
