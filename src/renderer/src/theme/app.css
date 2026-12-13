@@ -54,3 +54,8 @@ input[type=range] { accent-color: var(--primary); }
 .ly-body { overflow-y: auto; overflow-x: hidden; flex: 1; padding: 30vh 0; } .ly { font-size: 24px; font-weight: 600; padding: 8px 0; opacity: .35; cursor: pointer; transition: opacity .2s, transform .2s; transform-origin: left; }
 .ly.on { opacity: 1; transform: scale(1.04); } .ly.past { opacity: .5; } .wd { opacity: .45; } .wd.on { opacity: 1; }
 .np .ly-body:has(.row) { padding: 0; }
+
+.grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: var(--section-gap); }
+.card { padding: var(--card-pad); display: flex; flex-direction: column; gap: 6px; } .card .art { width: 100%; height: auto; aspect-ratio: 1; }
+.btn-ghost { padding: 8px 16px; border-radius: var(--radius-pill); background: var(--glass-subtle); border: 1px solid var(--border-highlight); display: inline-flex; align-items: center; gap: 6px; } .btn-ghost:hover { background: var(--lens-fill); }
+.btn-ghost:disabled, .btn:disabled { opacity: .45; cursor: default; } .danger { color: var(--error); } .btn { display: inline-flex; align-items: center; gap: 6px; }

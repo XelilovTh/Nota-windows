@@ -7,7 +7,7 @@ import { playQueue, addToQueue } from '../state/player'
 import { Icon } from './Icon'
 import { fmt } from '../util'
 
-export function TrackList({ tracks }: { tracks: Track[] }) {
+export function TrackList({ tracks, onRemove }: { tracks: Track[]; onRemove?: (id: number) => void }) {
   const cur = useStore(current)
   const fav = useStore((s) => s.favorites)
   const playlists = useStore((s) => s.playlists)
@@ -20,6 +20,7 @@ export function TrackList({ tracks }: { tracks: Track[] }) {
           <Art track={t} size={40} />
           <div className="grow"><div className="title">{t.title}</div><div className="muted small">{t.artist} · {t.album}</div></div>
           <button className="icon" onClick={() => toggleFavorite(t.id)}><Icon name={fav.includes(t.id) ? 'heart' : 'heartO'} size={18} /></button>
+          {onRemove && <button className="icon" title="Remove from playlist" onClick={() => onRemove(t.id)}>✕</button>}
           <button className="icon" onClick={() => setMenu(t)}><Icon name="more" size={18} /></button>
           <div className="muted small tnum">{fmt(t.durationMs)}</div>
         </div>

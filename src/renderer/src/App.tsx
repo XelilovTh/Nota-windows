@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react'
 import { useStore, persist } from './state/store'
-import { initMediaKeys } from './state/player'
+import { initMediaKeys, restore, toggle, next, prev } from './state/player'
 import { PlayerBar } from './components/PlayerBar'
 import { GlassSurface } from './components/Glass'
 import { NowPlaying } from './components/NowPlaying'
-import { Home, Library, Playlists, Search, Settings } from './screens/Screens'
+import { Home, Library, Search, Settings } from './screens/Screens'
+import { Playlists } from './screens/Playlists'
 
 const TABS = [['home', 'Home', Home], ['playlists', 'Playlists', Playlists], ['search', 'Search', Search], ['library', 'Library', Library], ['settings', 'Settings', Settings]] as const
 
@@ -17,11 +18,24 @@ export function App() {
     void (async () => {
       const d = (await window.nota.storeGet()) as Partial<ReturnType<typeof useStore.getState>>
       const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], ...(d.settings ?? {}) }
-      useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1, scanning: settings.folders.length > 0 })
+      useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1, scanning: settings.folders.length > 0 })
       initMediaKeys()
       if (settings.folders.length) useStore.getState().set({ tracks: await window.nota.scan(settings.folders, settings.hideShortTracks), scanning: false })
-      void persist
+      restore(useStore.getState().tracks)
     })()
+  }, [])
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName) && !(el as HTMLInputElement).type?.match(/range|checkbox/)) return
+      if (e.code === 'Space') { e.preventDefault(); toggle() }
+      else if (e.ctrlKey && e.code === 'ArrowRight') next()
+      else if (e.ctrlKey && e.code === 'ArrowLeft') prev()
+      else if (e.code === 'Escape') setNpOpen(false)
+    }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
   }, [])
 
   useEffect(() => {

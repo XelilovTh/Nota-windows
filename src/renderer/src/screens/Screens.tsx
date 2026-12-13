@@ -1,15 +1,30 @@
 import { useMemo, useState } from 'react'
 import { useStore, persist, type ThemeMode } from '../state/store'
 import { TrackList } from '../components/TrackList'
+import { GlassSurface } from '../components/Glass'
+import { Art } from '../components/Art'
 
 export function Library() {
   const tracks = useStore((s) => s.tracks)
+  const [view, setView] = useState<'songs' | 'albums' | 'folders'>('songs')
   const [sort, setSort] = useState<'title' | 'artist' | 'album'>('title')
+  const [open, setOpen] = useState<string | null>(null)
   const sorted = useMemo(() => [...tracks].sort((a, b) => a[sort].localeCompare(b[sort])), [tracks, sort])
-  return (<><div className="head"><h1>Library</h1>
-    <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
-      <option value="title">Title</option><option value="artist">Artist</option><option value="album">Album</option></select></div>
-    <TrackList tracks={sorted} /></>)
+  const groups = useMemo(() => {
+    const m = new Map<string, typeof tracks>()
+    if (view !== 'songs') for (const t of tracks) { const k = view === 'albums' ? t.album : t.folder; m.set(k, [...(m.get(k) ?? []), t]) }
+    return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]))
+  }, [tracks, view])
+  return (<>
+    <div className="head"><h1>Library</h1>
+      {view === 'songs' && <select value={sort} onChange={(e) => setSort(e.target.value as typeof sort)}>
+        <option value="title">Title</option><option value="artist">Artist</option><option value="album">Album</option></select>}</div>
+    <div className="tabs">{(['songs', 'albums', 'folders'] as const).map((v) => <button key={v} className={view === v ? 'sel' : ''} onClick={() => { setView(v); setOpen(null) }}>{v[0].toUpperCase() + v.slice(1)}</button>)}</div>
+    {view === 'songs' && <TrackList tracks={sorted} />}
+    {view !== 'songs' && open === null && <div className="grid">{groups.map(([k, ts]) => (
+      <GlassSurface key={k} className="card" onClick={() => setOpen(k)}><Art track={ts[0]} size={120} /><div className="title">{k}</div><div className="muted small">{ts.length} tracks</div></GlassSurface>))}</div>}
+    {view !== 'songs' && open !== null && <><button className="btn-ghost" onClick={() => setOpen(null)}>← Back</button><h2>{open}</h2><TrackList tracks={groups.find((g) => g[0] === open)?.[1] ?? []} /></>}
+  </>)
 }
 
 export function Home() {
@@ -26,15 +41,6 @@ export function Search() {
   const r = q.trim() ? tracks.filter((t) => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(q.toLowerCase())) : []
   return (<><h1>Search</h1><input className="field" placeholder="Search your device…" value={q} onChange={(e) => setQ(e.target.value)} autoFocus />
     <TrackList tracks={r} /></>)
-}
-
-export function Playlists() {
-  const { playlists, tracks, set } = useStore()
-  const [name, setName] = useState('')
-  const add = () => { if (!name.trim()) return; set({ playlists: [...playlists, { id: crypto.randomUUID(), name: name.trim(), trackIds: [] }] }); setName(''); void persist() }
-  return (<><h1>Playlists</h1>
-    <div className="row-form"><input className="field" placeholder="New playlist" value={name} onChange={(e) => setName(e.target.value)} /><button className="btn" onClick={add}>Create</button></div>
-    {playlists.map((p) => (<div key={p.id}><h2>{p.name}</h2><TrackList tracks={tracks.filter((t) => p.trackIds.includes(t.id))} /></div>))}</>)
 }
 
 export function Settings() {

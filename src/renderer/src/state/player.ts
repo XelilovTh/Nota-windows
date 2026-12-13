@@ -1,4 +1,4 @@
-import { useStore, current } from './store'
+import { useStore, current, persist } from './store'
 import type { Track } from '@shared/types'
 
 const audio = new Audio()
@@ -9,6 +9,7 @@ const st = () => useStore.getState()
 function load(): void {
   const t = current(st())
   if (!t) return
+  st().set({ recent: [t.id, ...st().recent.filter((x) => x !== t.id)].slice(0, 50) })
   audio.src = t.uri
   audio.play().catch(() => st().set({ playing: false }))
   void publishMetadata(t)
@@ -67,7 +68,36 @@ export function setVolume(v: number): void { audio.volume = v; st().set({ volume
 audio.addEventListener('play', () => st().set({ playing: true }))
 audio.addEventListener('pause', () => st().set({ playing: false }))
 audio.addEventListener('ended', () => next(true))
-audio.addEventListener('timeupdate', () => st().set({ positionMs: audio.currentTime * 1000 }))
+let lastTick = 0
+let lastSave = 0
+audio.addEventListener('timeupdate', () => {
+  const now = performance.now()
+  const t = current(st())
+  const delta = now - lastTick
+  if (t && !audio.paused && lastTick && delta < 1500) {
+    const stats = st().stats
+    st().set({ stats: { ...stats, [t.id]: (stats[t.id] ?? 0) + delta } })
+  }
+  lastTick = now
+  st().set({ positionMs: audio.currentTime * 1000 })
+  if (now - lastSave > 10_000) { lastSave = now; void persist() }
+})
+audio.addEventListener('pause', () => { lastTick = 0; void persist() })
+
+/** Restores the last queue paused at the saved position (no autoplay). */
+export function restore(tracks: Track[]): void {
+  const r = st().resume
+  if (!r) return
+  const byId = new Map(tracks.map((t) => [t.id, t]))
+  const queue = r.ids.map((id) => byId.get(id)).filter((t): t is Track => !!t)
+  if (!queue.length) return
+  const index = Math.min(Math.max(0, r.index), queue.length - 1)
+  const t = queue[index]
+  st().set({ queue, index, positionMs: r.positionMs, durationMs: t.durationMs })
+  audio.src = t.uri
+  audio.addEventListener('loadedmetadata', () => { audio.currentTime = r.positionMs / 1000 }, { once: true })
+  void publishMetadata(t)
+}
 audio.addEventListener('durationchange', () => {
   if (isFinite(audio.duration)) st().set({ durationMs: audio.duration * 1000 })
 })

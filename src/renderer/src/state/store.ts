@@ -20,6 +20,10 @@ interface State {
   repeat: Repeat
   volume: number
   scanning: boolean
+  /** Cumulative listening time per track id (drives Most Played). */
+  stats: Record<number, number>
+  recent: number[]
+  resume: { ids: number[]; index: number; positionMs: number } | null
   set: (p: Partial<State>) => void
 }
 
@@ -37,6 +41,9 @@ export const useStore = create<State>((set) => ({
   repeat: 'off',
   volume: 1,
   scanning: false,
+  stats: {},
+  recent: [],
+  resume: null,
   set: (p) => set(p)
 }))
 
@@ -46,7 +53,8 @@ export async function persist(): Promise<void> {
   const s = useStore.getState()
   await window.nota.storeSet({
     settings: s.settings, favorites: s.favorites, playlists: s.playlists,
-    shuffle: s.shuffle, repeat: s.repeat, volume: s.volume
+    shuffle: s.shuffle, repeat: s.repeat, volume: s.volume, stats: s.stats, recent: s.recent,
+    resume: s.queue.length ? { ids: s.queue.map((t) => t.id), index: s.index, positionMs: s.positionMs } : null
   })
 }
 
