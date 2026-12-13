@@ -1,4 +1,4 @@
-import { useStore, current, persist } from './store'
+import { useStore, current, persist, remember, notify } from './store'
 import type { Track } from '@shared/types'
 
 const audio = new Audio()
@@ -6,13 +6,26 @@ audio.preload = 'auto'
 
 const st = () => useStore.getState()
 
+/** Downloaded online tracks play from disk; everything else uses its own uri. */
+function playableUri(t: Track): string {
+  return (t.isOnline && st().offline[t.id]) || t.uri
+}
+
 function load(): void {
   const t = current(st())
   if (!t) return
   st().set({ recent: [t.id, ...st().recent.filter((x) => x !== t.id)].slice(0, 50) })
-  audio.src = t.uri
+  audio.src = playableUri(t)
   audio.play().catch(() => st().set({ playing: false }))
   void publishMetadata(t)
+  prefetchNext()
+}
+
+/** Warms the stream URL of the next online track so the transition is instant. */
+function prefetchNext(): void {
+  const { queue, index, offline } = st()
+  const n = queue[index + 1]
+  if (n?.isOnline && n.onlineId && !offline[n.id]) window.nota.prefetch(n.onlineId)
 }
 
 let artBlob: string | null = null
@@ -32,6 +45,7 @@ async function publishMetadata(t: Track): Promise<void> {
 }
 
 export function playQueue(queue: Track[], index: number): void {
+  queue.forEach(remember)
   st().set({ queue, index, durationMs: queue[index]?.durationMs ?? 0 })
   load()
 }
@@ -68,6 +82,11 @@ export function setVolume(v: number): void { audio.volume = v; st().set({ volume
 audio.addEventListener('play', () => st().set({ playing: true }))
 audio.addEventListener('pause', () => st().set({ playing: false }))
 audio.addEventListener('ended', () => next(true))
+audio.addEventListener('error', () => {
+  const t = current(st())
+  st().set({ playing: false })
+  if (t) notify(t.isOnline ? `Can't stream “${t.title}”. Check your connection or update yt-dlp.` : `Can't play “${t.title}”.`)
+})
 let lastTick = 0
 let lastSave = 0
 audio.addEventListener('timeupdate', () => {
@@ -94,7 +113,7 @@ export function restore(tracks: Track[]): void {
   const index = Math.min(Math.max(0, r.index), queue.length - 1)
   const t = queue[index]
   st().set({ queue, index, positionMs: r.positionMs, durationMs: t.durationMs })
-  audio.src = t.uri
+  audio.src = playableUri(t)
   audio.addEventListener('loadedmetadata', () => { audio.currentTime = r.positionMs / 1000 }, { once: true })
   void publishMetadata(t)
 }
@@ -115,6 +134,7 @@ export function initMediaKeys(): void {
 export function pause(): void { audio.pause() }
 export function addToQueue(t: Track, playNext = false): void {
   const { queue, index } = st()
+  remember(t)
   const q = [...queue]
   q.splice(playNext ? index + 1 : q.length, 0, t)
   st().set({ queue: q })

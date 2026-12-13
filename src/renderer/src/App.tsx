@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { useStore, persist } from './state/store'
+import { useStore, persist, allTracks } from './state/store'
+import { Toast } from './components/Toast'
 import { initMediaKeys, restore, toggle, next, prev } from './state/player'
 import { PlayerBar } from './components/PlayerBar'
 import { GlassSurface } from './components/Glass'
@@ -17,11 +18,12 @@ export function App() {
   useEffect(() => {
     void (async () => {
       const d = (await window.nota.storeGet()) as Partial<ReturnType<typeof useStore.getState>>
-      const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], ...(d.settings ?? {}) }
-      useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1, scanning: settings.folders.length > 0 })
+      const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], offlineLocation: 'app' as const, ...(d.settings ?? {}) }
+      useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], online: d.online ?? {}, offline: d.offline ?? {}, stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1, scanning: settings.folders.length > 0 })
       initMediaKeys()
+      window.nota.onDownloadProgress((id, pct) => { const s = useStore.getState(); s.set({ downloads: { ...s.downloads, [id]: pct } }) })
       if (settings.folders.length) useStore.getState().set({ tracks: await window.nota.scan(settings.folders, settings.hideShortTracks), scanning: false })
-      restore(useStore.getState().tracks)
+      restore(allTracks(useStore.getState()))
     })()
   }, [])
 
@@ -54,6 +56,7 @@ export function App() {
       </GlassSurface>
       <main className="content"><Screen /></main>
       <PlayerBar onOpen={() => setNpOpen(true)} />
+      <Toast />
       {npOpen && <NowPlaying onClose={() => setNpOpen(false)} />}
     </div>
   )

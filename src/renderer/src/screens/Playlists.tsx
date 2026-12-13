@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { Track } from '@shared/types'
-import { useStore, persist } from '../state/store'
+import { useStore, persist, useAllTracks } from '../state/store'
 import { playQueue } from '../state/player'
 import { TrackList } from '../components/TrackList'
 import { GlassSurface, GlassDialog } from '../components/Glass'
@@ -10,7 +10,8 @@ import { Icon } from '../components/Icon'
 type Sel = 'fav' | 'most' | 'recent' | string | null
 
 export function Playlists() {
-  const { playlists, tracks, favorites, stats, recent, set } = useStore()
+  const { playlists, favorites, stats, recent, set } = useStore()
+  const tracks = useAllTracks()
   const [sel, setSel] = useState<Sel>(null)
   const [name, setName] = useState('')
   const [rename, setRename] = useState<string | null>(null)

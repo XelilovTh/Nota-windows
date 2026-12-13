@@ -88,6 +88,20 @@ export async function maybeUpdateYtDlp(): Promise<void> {
   } catch { /* offline or locked: try again next launch */ }
 }
 
+// At most 3 yt-dlp processes at once so hover/queue prefetching can't starve an actual play request.
+let active = 0
+const waiting: (() => void)[] = []
+async function limited<T>(fn: () => Promise<T>): Promise<T> {
+  if (active >= 3) await new Promise<void>((r) => waiting.push(r))
+  active++
+  try { return await fn() } finally { active--; waiting.shift()?.() }
+}
+
+/** Fire-and-forget: warms the URL cache so playback can start without the ~2.6 s yt-dlp wait. */
+export function prefetchStream(videoId: string): void {
+  resolveStream(videoId).catch(() => {})
+}
+
 const urlCache = new Map<string, { url: string; exp: number }>()
 const pending = new Map<string, Promise<string>>()
 
@@ -98,7 +112,7 @@ export function resolveStream(videoId: string, fresh = false): Promise<string> {
   if (inflight) return inflight
   const p = (async () => {
     const bin = await ytDlpPath()
-    const out = await run(bin, ['-g', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--no-warnings', `https://www.youtube.com/watch?v=${videoId}`], 40_000)
+    const out = await limited(() => run(bin, ['-g', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--no-warnings', `https://www.youtube.com/watch?v=${videoId}`], 40_000))
     const url = out.split(/\r?\n/).find((l) => l.startsWith('http'))
     if (!url) throw new Error('yt-dlp returned no URL')
     urlCache.set(videoId, { url, exp: Date.now() + 90 * 60_000 })

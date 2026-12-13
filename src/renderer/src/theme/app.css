@@ -59,3 +59,6 @@ input[type=range] { accent-color: var(--primary); }
 .card { padding: var(--card-pad); display: flex; flex-direction: column; gap: 6px; } .card .art { width: 100%; height: auto; aspect-ratio: 1; }
 .btn-ghost { padding: 8px 16px; border-radius: var(--radius-pill); background: var(--glass-subtle); border: 1px solid var(--border-highlight); display: inline-flex; align-items: center; gap: 6px; } .btn-ghost:hover { background: var(--lens-fill); }
 .btn-ghost:disabled, .btn:disabled { opacity: .45; cursor: default; } .danger { color: var(--error); } .btn { display: inline-flex; align-items: center; gap: 6px; }
+
+.toast { position: fixed; left: 50%; bottom: calc(var(--player-bar-h) + 24px); transform: translateX(-50%); padding: 10px 18px; z-index: 30; max-width: 70vw; }
+.badge { font-size: 11px; padding: 2px 8px; border-radius: var(--radius-pill); background: var(--glass-subtle); border: 1px solid var(--border-highlight); color: var(--on-surface-variant); }

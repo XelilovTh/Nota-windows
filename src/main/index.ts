@@ -4,7 +4,7 @@ import { createReadStream } from 'fs'
 import { Readable } from 'stream'
 import { readFile, writeFile, mkdir, stat, unlink } from 'fs/promises'
 import { scanFolders } from './library'
-import { searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp } from './online'
+import { searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream } from './online'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'nota-file', privileges: { stream: true, supportFetchAPI: true, bypassCSP: true, corsEnabled: true } },
@@ -73,6 +73,7 @@ app.whenReady().then(() => {
 
   protocol.handle('nota-online', (req) => proxyStream(new URL(req.url).hostname, req.headers.get('range')).catch(() => new Response('error', { status: 502 })))
 
+  ipcMain.on('online:prefetch', (_e, videoId: string) => prefetchStream(videoId))
   ipcMain.handle('online:search', (_e, q: string) => searchOnline(q))
   ipcMain.handle('online:download', async (e, videoId: string, location: 'app' | 'music') => {
     const dir = location === 'music' ? join(app.getPath('music'), 'Nota') : join(app.getPath('userData'), 'offline')

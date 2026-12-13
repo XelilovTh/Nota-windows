@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { useStore, current, toggleFavorite } from '../state/store'
+import { useStore, current, toggleFavorite, remember } from '../state/store'
 import { toggle, next, prev, seek, jumpTo } from '../state/player'
 import { useSleep } from '../state/sleep'
 import { Art } from './Art'
@@ -28,7 +28,7 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
           <input type="range" min={0} max={1000} value={pct * 10} onChange={(e) => seek((+e.target.value / 1000) * s.durationMs)} />
           <span className="tnum small muted">{fmt(s.durationMs)}</span></div>
         <div className="controls">
-          <button onClick={() => toggleFavorite(t.id)}><Icon name={s.favorites.includes(t.id) ? 'heart' : 'heartO'} /></button>
+          <button onClick={() => { remember(t); toggleFavorite(t.id) }}><Icon name={s.favorites.includes(t.id) ? 'heart' : 'heartO'} /></button>
           <button onClick={prev}><Icon name="prev" size={24} /></button><button className="play" onClick={toggle}><Icon name={s.playing ? 'pause' : 'play'} size={26} /></button><button onClick={() => next()}><Icon name="next" size={24} /></button>
           <button className={sleep.endsAt ? 'on' : ''} onClick={() => setSleepOpen(true)} title="Sleep timer"><Icon name="moon" />{left ? ` ${left}m` : ''}</button>
         </div>
