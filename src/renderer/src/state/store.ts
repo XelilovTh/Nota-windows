@@ -1,0 +1,51 @@
+import { create } from 'zustand'
+import type { Track } from '@shared/types'
+
+export type Repeat = 'off' | 'all' | 'one'
+export type ThemeMode = 'system' | 'light' | 'dark'
+export interface Settings { themeMode: ThemeMode; hideShortTracks: boolean; folders: string[] }
+export interface Playlist { id: string; name: string; trackIds: number[] }
+
+interface State {
+  tracks: Track[]
+  settings: Settings
+  favorites: number[]
+  playlists: Playlist[]
+  queue: Track[]
+  index: number
+  playing: boolean
+  positionMs: number
+  durationMs: number
+  shuffle: boolean
+  repeat: Repeat
+  volume: number
+  scanning: boolean
+  set: (p: Partial<State>) => void
+}
+
+export const useStore = create<State>((set) => ({
+  tracks: [],
+  settings: { themeMode: 'system', hideShortTracks: true, folders: [] },
+  favorites: [],
+  playlists: [],
+  queue: [],
+  index: -1,
+  playing: false,
+  positionMs: 0,
+  durationMs: 0,
+  shuffle: false,
+  repeat: 'off',
+  volume: 1,
+  scanning: false,
+  set: (p) => set(p)
+}))
+
+export const current = (s: State): Track | null => s.queue[s.index] ?? null
+
+export async function persist(): Promise<void> {
+  const s = useStore.getState()
+  await window.nota.storeSet({
+    settings: s.settings, favorites: s.favorites, playlists: s.playlists,
+    shuffle: s.shuffle, repeat: s.repeat, volume: s.volume
+  })
+}
