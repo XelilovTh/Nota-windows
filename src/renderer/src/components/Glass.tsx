@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react'
+import { useEffect, type CSSProperties, type ReactNode } from 'react'
 
 interface Props { children: ReactNode; elevated?: boolean; subtle?: boolean; className?: string; style?: CSSProperties; onClick?: () => void }
 
@@ -8,8 +8,14 @@ export function GlassSurface({ children, elevated, subtle, className = '', style
 }
 
 export function GlassDialog({ children, onClose }: { children: ReactNode; onClose: () => void }) {
+  // Esc closes the dialog first (capture phase) and never reaches the global handler that would also close Now Playing.
+  useEffect(() => {
+    const h = (e: KeyboardEvent): void => { if (e.key === 'Escape') { e.stopImmediatePropagation(); e.preventDefault(); onClose() } }
+    document.addEventListener('keydown', h, true)
+    return () => document.removeEventListener('keydown', h, true)
+  }, [onClose])
   return (
-    <div className="scrim" onClick={onClose}>
+    <div className="scrim" onClick={onClose} role="dialog" aria-modal="true">
       <GlassSurface elevated className="dialog"><div onClick={(e) => e.stopPropagation()}>{children}</div></GlassSurface>
     </div>
   )

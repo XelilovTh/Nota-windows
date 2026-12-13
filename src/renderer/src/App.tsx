@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react'
-import { useStore, persist, allTracks } from './state/store'
+import { useStore, persist, allTracks, snapshot } from './state/store'
 import { Toast } from './components/Toast'
-import { initMediaKeys, restore, toggle, next, prev } from './state/player'
+import { initMediaKeys, restore, toggle, next, prev, applyVolume } from './state/player'
 import { PlayerBar } from './components/PlayerBar'
 import { GlassSurface } from './components/Glass'
 import { NowPlaying } from './components/NowPlaying'
@@ -21,6 +21,7 @@ export function App() {
       const d = (await window.nota.storeGet()) as Partial<ReturnType<typeof useStore.getState>>
       const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], offlineLocation: 'app' as const, updateCheck: true, ...(d.settings ?? {}) }
       useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], online: d.online ?? {}, offline: d.offline ?? {}, stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1, scanning: settings.folders.length > 0 })
+      applyVolume()
       initMediaKeys()
       window.nota.onDownloadProgress((id, pct) => { const s = useStore.getState(); s.set({ downloads: { ...s.downloads, [id]: pct } }) })
       if (settings.folders.length) useStore.getState().set({ tracks: await window.nota.scan(settings.folders, settings.hideShortTracks), scanning: false })
@@ -29,11 +30,19 @@ export function App() {
     })()
   }, [])
 
+  // Save on window close so the last seconds of progress/listening time are not lost.
+  useEffect(() => {
+    const save = (): void => { if (useStore.getState().queue.length || useStore.getState().tracks.length) window.nota.storeSetSync(snapshot()) }
+    window.addEventListener('beforeunload', save)
+    return () => window.removeEventListener('beforeunload', save)
+  }, [])
+
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
       const el = e.target as HTMLElement
-      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName) && !(el as HTMLInputElement).type?.match(/range|checkbox/)) return
-      if (e.code === 'Space') { e.preventDefault(); toggle() }
+      const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)
+      // Space belongs to the focused control (button, checkbox, text field...), never to global play/pause.
+      if (e.code === 'Space' && !typing && el.tagName !== 'BUTTON' && el.tagName !== 'A' && !el.isContentEditable) { e.preventDefault(); toggle() }
       else if (e.ctrlKey && e.code === 'ArrowRight') next()
       else if (e.ctrlKey && e.code === 'ArrowLeft') prev()
       else if (e.code === 'Escape') setNpOpen(false)
@@ -44,7 +53,11 @@ export function App() {
 
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: light)')
-    const apply = () => document.documentElement.setAttribute('data-theme', themeMode === 'system' ? (mq.matches ? 'light' : 'dark') : themeMode)
+    const apply = (): void => {
+      const light = themeMode === 'system' ? mq.matches : themeMode === 'light'
+      document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark')
+      window.nota.setThemeLight(light) // keeps the native min/max/close glyphs visible
+    }
     apply(); mq.addEventListener('change', apply)
     return () => mq.removeEventListener('change', apply)
   }, [themeMode])

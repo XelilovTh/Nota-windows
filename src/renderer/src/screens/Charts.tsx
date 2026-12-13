@@ -3,7 +3,7 @@ import type { Track } from '@shared/types'
 import { TrackList } from '../components/TrackList'
 import { Icon } from '../components/Icon'
 import { playQueue } from '../state/player'
-import { notify } from '../state/store'
+import { notify, shuffled } from '../state/store'
 
 const GENRES: [number, string][] = [
   [0, 'Top 100'], [132, 'Pop'], [116, 'Rap / Hip-Hop'], [152, 'Rock'], [113, 'Dance'], [165, 'R&B'], [85, 'Alternative'],
@@ -25,7 +25,7 @@ export function Charts() {
     <div className="head"><h1>Top charts</h1>
       <div className="row-form">
         <button className="btn" disabled={!tracks.length} onClick={() => playQueue(tracks, 0)}><Icon name="play" size={16} /> Play</button>
-        <button className="btn-ghost" disabled={!tracks.length} onClick={() => playQueue([...tracks].sort(() => Math.random() - 0.5), 0)}><Icon name="shuffle" size={16} /> Shuffle</button>
+        <button className="btn-ghost" disabled={!tracks.length} onClick={() => playQueue(shuffled(tracks), 0)}><Icon name="shuffle" size={16} /> Shuffle</button>
         <button className="btn-ghost" onClick={() => load(true)}>Refresh</button>
       </div></div>
     <div className="chips">{GENRES.map(([id, name]) => <button key={id} className={genre === id ? 'sel' : ''} onClick={() => setGenre(id)}>{name}</button>)}</div>

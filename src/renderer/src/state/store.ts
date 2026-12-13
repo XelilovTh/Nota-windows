@@ -32,6 +32,8 @@ interface State {
   /** Active downloads: videoId -> percent. */
   downloads: Record<string, number>
   toast: string | null
+  /** Sleep timer mode: pause when the current track ends. */
+  stopAfterTrack: boolean
   update: { version: string; url: string } | null
   set: (p: Partial<State>) => void
 }
@@ -57,19 +59,34 @@ export const useStore = create<State>((set) => ({
   offline: {},
   downloads: {},
   toast: null,
+  stopAfterTrack: false,
   update: null,
   set: (p) => set(p)
 }))
 
 export const current = (s: State): Track | null => s.queue[s.index] ?? null
 
-export async function persist(): Promise<void> {
+/** Everything that is saved to disk. Online track metadata is pruned to what is still referenced. */
+export function snapshot(): Record<string, unknown> {
   const s = useStore.getState()
-  await window.nota.storeSet({
+  const keep = new Set<number>([...s.favorites, ...s.recent, ...Object.keys(s.offline).map(Number), ...s.queue.map((t) => t.id), ...s.playlists.flatMap((p) => p.trackIds)])
+  const online = Object.fromEntries(Object.entries(s.online).filter(([id]) => keep.has(+id)))
+  return {
     settings: s.settings, favorites: s.favorites, playlists: s.playlists,
-    shuffle: s.shuffle, repeat: s.repeat, volume: s.volume, stats: s.stats, recent: s.recent, online: s.online, offline: s.offline,
+    shuffle: s.shuffle, repeat: s.repeat, volume: s.volume, stats: s.stats, recent: s.recent, online, offline: s.offline,
     resume: s.queue.length ? { ids: s.queue.map((t) => t.id), index: s.index, positionMs: s.positionMs } : null
-  })
+  }
+}
+
+export async function persist(): Promise<void> {
+  await window.nota.storeSet(snapshot())
+}
+
+/** Unbiased Fisher-Yates shuffle (returns a copy). */
+export function shuffled<T>(items: T[]): T[] {
+  const a = [...items]
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(Math.random() * (i + 1)); [a[i], a[j]] = [a[j], a[i]] }
+  return a
 }
 
 export function toggleFavorite(id: number): void {

@@ -4,6 +4,9 @@ import type { Track } from '@shared/types'
 const audio = new Audio()
 audio.preload = 'auto'
 
+// Exposed for the QA harness (reads volume/currentTime); harmless in production.
+;(window as unknown as { __notaAudio: HTMLAudioElement }).__notaAudio = audio
+
 const st = () => useStore.getState()
 
 /** Downloaded online tracks play from disk; everything else uses its own uri. */
@@ -23,8 +26,8 @@ function load(): void {
 
 /** Warms the stream URL of the next online track so the transition is instant. */
 function prefetchNext(): void {
-  const { queue, index, offline } = st()
-  const n = queue[index + 1]
+  const { queue, index, offline, shuffle } = st()
+  const n = shuffle ? undefined : queue[index + 1]
   if (n?.isOnline && n.onlineId && !offline[n.id]) window.nota.prefetch(n.onlineId)
 }
 
@@ -44,8 +47,14 @@ async function publishMetadata(t: Track): Promise<void> {
   } catch { /* cover is optional */ }
 }
 
+/** Shuffle bookkeeping: indices already played in this cycle and the path taken (for Previous). */
+let played = new Set<number>()
+let history: number[] = []
+const resetOrder = (index: number): void => { played = new Set([index]); history = [] }
+
 export function playQueue(queue: Track[], index: number): void {
   queue.forEach(remember)
+  resetOrder(index)
   st().set({ queue, index, durationMs: queue[index]?.durationMs ?? 0 })
   load()
 }
@@ -57,30 +66,51 @@ export function toggle(): void {
 }
 
 export function next(auto = false): void {
-  const { queue, index, repeat, shuffle } = st()
+  const { queue, index, repeat, shuffle, stopAfterTrack } = st()
   if (!queue.length) return
+  if (auto && stopAfterTrack) { st().set({ stopAfterTrack: false }); audio.pause(); return }
   if (auto && repeat === 'one') { audio.currentTime = 0; void audio.play(); return }
-  let n = shuffle ? Math.floor(Math.random() * queue.length) : index + 1
-  if (n >= queue.length) {
-    if (repeat === 'all' || !auto) n = 0
-    else { st().set({ playing: false }); return }
+  let n: number
+  if (shuffle && queue.length > 1) {
+    let pool = queue.map((_, i) => i).filter((i) => !played.has(i))
+    if (!pool.length) {
+      if (repeat !== 'all' && auto) { st().set({ playing: false }); return }
+      played = new Set([index])
+      pool = queue.map((_, i) => i).filter((i) => i !== index)
+    }
+    n = pool[Math.floor(Math.random() * pool.length)]
+  } else {
+    n = index + 1
+    if (n >= queue.length) {
+      if (repeat === 'all' || !auto) n = 0
+      else { st().set({ playing: false }); return }
+    }
   }
+  history.push(index); played.add(n)
   st().set({ index: n })
   load()
 }
 
 export function prev(): void {
-  const { queue, index } = st()
-  if (audio.currentTime > 3 || index <= 0) { audio.currentTime = 0; return }
-  st().set({ index: index - 1 })
+  const { index, shuffle } = st()
+  if (audio.currentTime > 3) { audio.currentTime = 0; return }
+  const back = shuffle ? history.pop() : index - 1
+  if (back === undefined || back < 0) { audio.currentTime = 0; return }
+  st().set({ index: back })
   load()
 }
 
 export function seek(ms: number): void { audio.currentTime = ms / 1000 }
-export function setVolume(v: number): void { audio.volume = v; st().set({ volume: v }) }
+let volTimer: ReturnType<typeof setTimeout> | undefined
+export function setVolume(v: number): void {
+  audio.volume = v; st().set({ volume: v })
+  clearTimeout(volTimer); volTimer = setTimeout(() => void persist(), 400)
+}
+/** Applies the saved volume to the audio element (the store only holds the number). */
+export function applyVolume(): void { audio.volume = st().volume }
 
-audio.addEventListener('play', () => st().set({ playing: true }))
-audio.addEventListener('pause', () => st().set({ playing: false }))
+audio.addEventListener('play', () => { st().set({ playing: true }); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'playing' })
+audio.addEventListener('pause', () => { st().set({ playing: false }); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused' })
 audio.addEventListener('ended', () => next(true))
 audio.addEventListener('error', () => {
   const t = current(st())
@@ -89,6 +119,7 @@ audio.addEventListener('error', () => {
 })
 let lastTick = 0
 let lastSave = 0
+let lastPos = 0
 audio.addEventListener('timeupdate', () => {
   const now = performance.now()
   const t = current(st())
@@ -99,6 +130,10 @@ audio.addEventListener('timeupdate', () => {
   }
   lastTick = now
   st().set({ positionMs: audio.currentTime * 1000 })
+  if ('mediaSession' in navigator && isFinite(audio.duration) && now - lastPos > 1000) {
+    lastPos = now
+    try { navigator.mediaSession.setPositionState({ duration: audio.duration, position: Math.min(audio.currentTime, audio.duration), playbackRate: audio.playbackRate }) } catch { /* not ready */ }
+  }
   if (now - lastSave > 10_000) { lastSave = now; void persist() }
 })
 audio.addEventListener('pause', () => { lastTick = 0; void persist() })
@@ -121,14 +156,15 @@ audio.addEventListener('durationchange', () => {
   if (isFinite(audio.duration)) st().set({ durationMs: audio.duration * 1000 })
 })
 
+/** Hardware media keys and the Windows media overlay go through the Media Session API only (one path, no double toggles). */
 export function initMediaKeys(): void {
-  window.nota.onMedia((c) => { if (c === 'toggle') toggle(); else if (c === 'next') next(); else prev() })
-  if ('mediaSession' in navigator) {
-    navigator.mediaSession.setActionHandler('play', toggle)
-    navigator.mediaSession.setActionHandler('pause', toggle)
-    navigator.mediaSession.setActionHandler('nexttrack', () => next())
-    navigator.mediaSession.setActionHandler('previoustrack', prev)
-  }
+  if (!('mediaSession' in navigator)) return
+  const m = navigator.mediaSession
+  m.setActionHandler('play', () => { if (audio.paused) toggle() })
+  m.setActionHandler('pause', () => { if (!audio.paused) toggle() })
+  m.setActionHandler('nexttrack', () => next())
+  m.setActionHandler('previoustrack', prev)
+  m.setActionHandler('seekto', (d) => { if (d.seekTime != null) audio.currentTime = d.seekTime })
 }
 
 export function pause(): void { audio.pause() }
@@ -137,7 +173,24 @@ export function addToQueue(t: Track, playNext = false): void {
   remember(t)
   const q = [...queue]
   q.splice(playNext ? index + 1 : q.length, 0, t)
+  resetOrder(Math.max(index, 0))
   st().set({ queue: q })
   if (index < 0) { st().set({ index: 0 }); load() }
 }
-export function jumpTo(i: number): void { st().set({ index: i }); load() }
+export function jumpTo(i: number): void { history.push(st().index); played.add(i); st().set({ index: i }); load() }
+
+export function removeFromQueue(i: number): void {
+  const { queue, index } = st()
+  if (i === index) return
+  const q = queue.filter((_, k) => k !== i)
+  resetOrder(i < index ? index - 1 : index)
+  st().set({ queue: q, index: i < index ? index - 1 : index })
+}
+
+/** Drops everything except the current track. */
+export function clearUpcoming(): void {
+  const { queue, index } = st()
+  if (index < 0) return
+  resetOrder(0)
+  st().set({ queue: [queue[index]], index: 0 })
+}

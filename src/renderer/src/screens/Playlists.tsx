@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { Track } from '@shared/types'
-import { useStore, persist, useAllTracks } from '../state/store'
+import { useStore, persist, useAllTracks, shuffled } from '../state/store'
 import { playQueue } from '../state/player'
 import { TrackList } from '../components/TrackList'
 import { GlassSurface, GlassDialog } from '../components/Glass'
@@ -53,7 +53,7 @@ export function Playlists() {
     <div className="head"><h1>{title}</h1>
       <div className="row-form">
         <button className="btn" disabled={!list.length} onClick={() => playQueue(list, 0)}><Icon name="play" size={16} /> Play</button>
-        <button className="btn-ghost" disabled={!list.length} onClick={() => playQueue([...list].sort(() => Math.random() - 0.5), 0)}><Icon name="shuffle" size={16} /> Shuffle</button>
+        <button className="btn-ghost" disabled={!list.length} onClick={() => playQueue(shuffled(list), 0)}><Icon name="shuffle" size={16} /> Shuffle</button>
         {custom && <><button className="btn-ghost" onClick={() => setRename(custom.name)}>Rename</button><button className="btn-ghost danger" onClick={() => setConfirmDel(true)}>Delete</button></>}
       </div></div>
     <TrackList tracks={list} onRemove={custom ? removeFrom : undefined} />

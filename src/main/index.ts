@@ -1,8 +1,9 @@
-import { app, BrowserWindow, ipcMain, dialog, protocol, globalShortcut } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, protocol, screen } from 'electron'
 import { join, extname } from 'path'
 import { createReadStream } from 'fs'
 import { Readable } from 'stream'
-import { readFile, writeFile, mkdir, stat, unlink } from 'fs/promises'
+import { readFile, writeFile, mkdir, stat, unlink, rename } from 'fs/promises'
+import { writeFileSync, renameSync, readFileSync, mkdirSync } from 'fs'
 import { scanFolders } from './library'
 import { translateLines, TARGET_LANGUAGES } from './translate'
 import { sendFeedback, checkUpdate, openExternalSafe, PRIVACY_URL, type FeedbackCategory } from './web'
@@ -35,7 +36,38 @@ function onlineIdFrom(url: string): string {
   return path || u.hostname
 }
 
+// One instance only: two instances would play twice and race on store.json.
+if (!process.env['NOTA_SMOKE'] && !app.requestSingleInstanceLock()) app.quit()
+app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } })
+
 let win: BrowserWindow | null = null
+const winStatePath = (): string => join(app.getPath('userData'), 'window.json')
+
+/** Atomic write (tmp + rename) so a crash mid-write can't leave a truncated store. */
+async function writeAtomic(file: string, data: string): Promise<void> {
+  await mkdir(app.getPath('userData'), { recursive: true })
+  const tmp = file + '.tmp'
+  await writeFile(tmp, data)
+  await rename(tmp, file)
+}
+
+interface WinState { x?: number; y?: number; width: number; height: number; maximized?: boolean }
+function loadWinState(): WinState {
+  try {
+    const s = JSON.parse(readFileSync(winStatePath(), 'utf8')) as WinState
+    const visible = s.x != null && s.y != null && screen.getAllDisplays().some((d) => {
+      const b = d.workArea
+      return s.x! >= b.x - 50 && s.y! >= b.y - 50 && s.x! < b.x + b.width - 100 && s.y! < b.y + b.height - 100
+    })
+    return { width: Math.max(900, s.width), height: Math.max(600, s.height), maximized: s.maximized, ...(visible ? { x: s.x, y: s.y } : {}) }
+  } catch { return { width: 1280, height: 820 } }
+}
+function saveWinState(): void {
+  if (!win || win.isDestroyed()) return
+  const b = win.isMaximized() ? (win.getNormalBounds()) : win.getBounds()
+  try { mkdirSync(app.getPath('userData'), { recursive: true }); writeFileSync(winStatePath(), JSON.stringify({ ...b, maximized: win.isMaximized() })) } catch { /* best effort */ }
+}
+
 const storePath = (): string => join(app.getPath('userData'), 'store.json')
 
 async function readStore(): Promise<Record<string, unknown>> {
@@ -47,9 +79,11 @@ async function readStore(): Promise<Record<string, unknown>> {
 }
 
 function createWindow(): void {
+  const ws = loadWinState()
   win = new BrowserWindow({
-    width: 1280,
-    height: 820,
+    width: ws.width,
+    height: ws.height,
+    ...(ws.x != null && ws.y != null ? { x: ws.x, y: ws.y } : {}),
     minWidth: 900,
     minHeight: 600,
     icon: join(__dirname, '../../build/icon.png'),
@@ -59,6 +93,8 @@ function createWindow(): void {
     titleBarOverlay: { color: '#00000000', symbolColor: '#ffffff', height: 40 },
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, backgroundThrottling: !process.env['NOTA_SMOKE'] }
   })
+  if (ws.maximized) win.maximize()
+  win.on('close', saveWinState)
   win.webContents.setWindowOpenHandler(({ url }) => {
     openExternalSafe(url)
     return { action: 'deny' }
@@ -143,8 +179,15 @@ app.whenReady().then(() => {
 
   ipcMain.handle('store:get', readStore)
   ipcMain.handle('store:set', async (_e, data: Record<string, unknown>) => {
-    await mkdir(app.getPath('userData'), { recursive: true })
-    await writeFile(storePath(), JSON.stringify(data))
+    await writeAtomic(storePath(), JSON.stringify(data))
+  })
+  // Synchronous variant used on window unload so the last seconds of progress are not lost.
+  ipcMain.on('store:setSync', (e, data: Record<string, unknown>) => {
+    try { mkdirSync(app.getPath('userData'), { recursive: true }); writeFileSync(storePath() + '.tmp', JSON.stringify(data)); renameSync(storePath() + '.tmp', storePath()) } catch { /* best effort */ }
+    e.returnValue = true
+  })
+  ipcMain.on('theme:light', (_e, light: boolean) => {
+    try { win?.setTitleBarOverlay({ color: '#00000000', symbolColor: light ? '#111111' : '#ffffff', height: 40 }) } catch { /* not supported */ }
   })
   ipcMain.handle('library:pick', async () => {
     const r = await dialog.showOpenDialog({ properties: ['openDirectory', 'multiSelections'] })
@@ -160,13 +203,8 @@ app.whenReady().then(() => {
   if (!process.env['NOTA_SMOKE']) void maybeUpdateYtDlp()
   if (process.env['NOTA_SMOKE']) runSmoke()
 
-  const send = (cmd: string) => () => win?.webContents.send('media', cmd)
-  globalShortcut.register('MediaPlayPause', send('toggle'))
-  globalShortcut.register('MediaNextTrack', send('next'))
-  globalShortcut.register('MediaPreviousTrack', send('prev'))
 })
 
-app.on('will-quit', () => globalShortcut.unregisterAll())
 app.on('window-all-closed', () => app.quit())
 
 // QA harness: NOTA_SMOKE=<outDir> runs UI steps from NOTA_STEPS (JSON [{js, wait, shot}]) and saves screenshots.
