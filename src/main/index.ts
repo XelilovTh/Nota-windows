@@ -2,11 +2,13 @@ import { app, BrowserWindow, ipcMain, dialog, protocol,  shell, globalShortcut }
 import { join, extname } from 'path'
 import { createReadStream } from 'fs'
 import { Readable } from 'stream'
-import { readFile, writeFile, mkdir, stat } from 'fs/promises'
+import { readFile, writeFile, mkdir, stat, unlink } from 'fs/promises'
 import { scanFolders } from './library'
+import { searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp } from './online'
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'nota-file', privileges: { stream: true, supportFetchAPI: true, bypassCSP: true, corsEnabled: true } }
+  { scheme: 'nota-file', privileges: { stream: true, supportFetchAPI: true, bypassCSP: true, corsEnabled: true } },
+  { scheme: 'nota-online', privileges: { stream: true, supportFetchAPI: true, bypassCSP: true, corsEnabled: true } }
 ])
 
 // Smoke/QA runs use an isolated profile (seeded from the real store) so they never clash with a running instance.
@@ -69,6 +71,19 @@ app.whenReady().then(() => {
     return new Response(Readable.toWeb(createReadStream(p, { start, end })) as ReadableStream, { status: 206, headers })
   })
 
+  protocol.handle('nota-online', (req) => proxyStream(new URL(req.url).hostname, req.headers.get('range')).catch(() => new Response('error', { status: 502 })))
+
+  ipcMain.handle('online:search', (_e, q: string) => searchOnline(q))
+  ipcMain.handle('online:download', async (e, videoId: string, location: 'app' | 'music') => {
+    const dir = location === 'music' ? join(app.getPath('music'), 'Nota') : join(app.getPath('userData'), 'offline')
+    const file = await downloadTrack(videoId, dir, (pct) => e.sender.send('online:progress', videoId, pct))
+    return 'nota-file:///' + encodeURIComponent(file)
+  })
+  ipcMain.handle('file:delete', (_e, uri: string) => {
+    const p = decodeURIComponent(new URL(uri).pathname.slice(1))
+    return unlink(p).then(() => true, () => false)
+  })
+
   ipcMain.handle('store:get', readStore)
   ipcMain.handle('store:set', async (_e, data: Record<string, unknown>) => {
     await mkdir(app.getPath('userData'), { recursive: true })
@@ -85,6 +100,7 @@ app.whenReady().then(() => {
   ipcMain.handle('app:version', () => app.getVersion())
 
   createWindow()
+  if (!process.env['NOTA_SMOKE']) void maybeUpdateYtDlp()
   if (process.env['NOTA_SMOKE']) runSmoke()
 
   const send = (cmd: string) => () => win?.webContents.send('media', cmd)

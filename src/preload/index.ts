@@ -7,6 +7,12 @@ const api = {
   pickFolders: (): Promise<string[]> => ipcRenderer.invoke('library:pick'),
   scan: (folders: string[], hideShort: boolean): Promise<Track[]> => ipcRenderer.invoke('library:scan', folders, hideShort),
   readFile: (p: string): Promise<string | null> => ipcRenderer.invoke('file:read', p),
+  searchOnline: (q: string): Promise<Track[]> => ipcRenderer.invoke('online:search', q),
+  downloadTrack: (videoId: string, location: 'app' | 'music'): Promise<string> => ipcRenderer.invoke('online:download', videoId, location),
+  deleteFile: (uri: string): Promise<boolean> => ipcRenderer.invoke('file:delete', uri),
+  onDownloadProgress: (cb: (videoId: string, pct: number) => void): void => {
+    ipcRenderer.on('online:progress', (_e, id, pct) => cb(id, pct))
+  },
   version: (): Promise<string> => ipcRenderer.invoke('app:version'),
   onMedia: (cb: (cmd: string) => void): void => {
     ipcRenderer.on('media', (_e, cmd) => cb(cmd))
