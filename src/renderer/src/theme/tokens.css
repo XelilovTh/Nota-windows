@@ -1,0 +1,36 @@
+/* All colors, radii, spacing and type live here (mirrors Android ui/theme). */
+:root {
+  --primary: #ffffff; --on-primary: #0a0a0a;
+  --bg: #0a0a0a; --surface: #121212; --on-surface: #fafafa;
+  --surface-variant: #1e1e1e; --on-surface-variant: #a0a0a0; --outline: #282828;
+  --container-low: #121212; --container: #181818; --container-high: #202020; --container-highest: #282828;
+  --error: #ff6b6b; --on-error: #1a0000;
+  --on-image: #ffffff; --on-image-variant: rgba(255,255,255,.8);
+  --scrim-top: rgba(0,0,0,0); --scrim-bottom: rgba(0,0,0,.78);
+
+  --glass-tint: rgba(34,34,34,.40); --glass-elevated: rgba(24,24,24,.72); --glass-subtle: rgba(30,30,30,.28);
+  --sheet-bg: #161616; --sheet-scrim: rgba(0,0,0,.52);
+  --border-highlight: rgba(255,255,255,.20); --border-edge: rgba(255,255,255,.03);
+  --orb-primary: rgba(255,255,255,.15); --orb-secondary: rgba(168,168,168,.09);
+  --lens-fill: rgba(255,255,255,.18); --lens-rim-bright: rgba(255,255,255,.22); --lens-rim-soft: rgba(255,255,255,.03);
+  --sheen-top: rgba(255,255,255,.09); --sheen-subtle: rgba(255,255,255,.05); --border-bottom-rim: rgba(255,255,255,.08);
+
+  --screen-pad: 20px; --gap: 8px; --section-gap: 16px; --card-pad: 16px; --row-pad: 10px;
+  --radius-sm: 10px; --radius: 16px; --radius-lg: 24px; --radius-pill: 999px;
+  --sidebar-w: 220px; --player-bar-h: 84px; --titlebar-h: 40px;
+  --font: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  --blur: 28px;
+}
+:root[data-theme='light'] {
+  --primary: #111111; --on-primary: #ffffff;
+  --bg: #ffffff; --surface: #ffffff; --on-surface: #111111;
+  --surface-variant: #f2f2f2; --on-surface-variant: #666666; --outline: #e5e5e5;
+  --container-low: #fafafa; --container: #f5f5f5; --container-high: #eeeeee; --container-highest: #e5e5e5;
+  --error: #d93025; --on-error: #ffffff;
+  --glass-tint: rgba(255,255,255,.60); --glass-elevated: rgba(255,255,255,.86); --glass-subtle: rgba(245,245,245,.40);
+  --sheet-bg: #fafafa; --sheet-scrim: rgba(0,0,0,.30);
+  --border-highlight: #ffffff; --border-edge: rgba(0,0,0,.18);
+  --orb-primary: rgba(17,17,17,.18); --orb-secondary: rgba(85,85,85,.10);
+  --lens-fill: rgba(255,255,255,.85); --lens-rim-bright: #ffffff; --lens-rim-soft: rgba(0,0,0,.15);
+  --sheen-top: rgba(255,255,255,.55); --sheen-subtle: rgba(255,255,255,.30); --border-bottom-rim: rgba(0,0,0,.24);
+}
