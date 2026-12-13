@@ -8,6 +8,7 @@ import { GlassDialog } from '../components/Glass'
 import { Card } from '../components/Card'
 import { Art } from '../components/Art'
 import { Icon } from '../components/Icon'
+import { QuickTileArt } from '../components/QuickTileArt'
 import { EmptyState, Range, Segmented, Select, Setting, Switch, SkeletonRows } from '../components/ui'
 import { ACCENTS } from '../theme/accents'
 
@@ -232,9 +233,9 @@ export function Home() {
     {tracks.some((t) => !t.isOnline) && <div className="row-form"><button className="btn" onClick={() => playQueue(shuffled(tracks.filter((t) => !t.isOnline)), 0)}><Icon name="shuffle" size={16} />Shuffle my library</button></div>}
     <h2>Your music</h2>
     <div className="quick">
-      {([['fav', 'Favorites', 'heart', favCount ? plural(favCount, 'song') : 'Tap ♥ on any song'], ['most', 'Most played', 'chart', plural(mostCount, 'song')], ['recent', 'Recently played', 'refresh', plural(recent.length, 'song')]] as const).map(([id, label, icon, sub], n) => (
+      {([['fav', 'Favorites', favCount ? plural(favCount, 'song') : 'Tap ♥ on any song'], ['most', 'Most played', plural(mostCount, 'song')], ['recent', 'Recently played', plural(recent.length, 'song')]] as const).map(([id, label, sub], n) => (
         <div key={id} className="tile" role="button" tabIndex={0} style={{ ['--i' as string]: n }} onClick={() => go(id)} onKeyDown={(e) => { if (e.key === 'Enter') go(id) }}>
-          <span className="ico"><Icon name={icon} size={22} /></span><div><div>{label}</div><div className="muted small">{sub}</div></div>
+          <QuickTileArt kind={id} /><div><div>{label}</div><div className="muted small">{sub}</div></div>
         </div>))}
     </div>
     {charts.length > 0 && <>
