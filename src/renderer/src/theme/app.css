@@ -176,7 +176,7 @@ input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.3); margin-to
 .tabs button:hover { color: var(--on-surface); } .tabs button.sel { color: var(--on-surface); }
 .tabs .pill { position: absolute; z-index: 0; top: 4px; bottom: 4px; left: 4px; border-radius: var(--radius-pill); background: linear-gradient(180deg, color-mix(in srgb, var(--accent) 26%, var(--fill-hover)), var(--fill-hover)); box-shadow: inset 0 1px 0 var(--sheen-top), 0 6px 16px -8px var(--accent); transition: transform .5s var(--spring), width .4s var(--spring); }
 .chips { display: flex; flex-wrap: wrap; gap: var(--gap); margin-bottom: var(--section-gap); }
-.chips button { padding: 8px 16px; border-radius: var(--radius-pill); background: var(--fill); color: var(--on-surface-variant); font-weight: 550; transition: all .25s var(--spring); }
+.chips button { flex: none; white-space: nowrap; padding: 8px 16px; border-radius: var(--radius-pill); background: var(--fill); color: var(--on-surface-variant); font-weight: 550; transition: all .25s var(--spring); }
 .chips button:hover { color: var(--on-surface); background: var(--fill-hover); transform: translateY(-1px); }
 .chips button.sel { background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 45%, transparent), color-mix(in srgb, var(--accent2) 34%, transparent)); color: var(--on-surface); box-shadow: 0 8px 18px -10px var(--accent); }
 .check { display: flex; align-items: center; gap: 10px; margin-top: var(--section-gap); }
@@ -319,3 +319,10 @@ input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.3); margin-to
 
 .dialog.wide, .dialog:has(.legal) { width: min(780px, 92vw); max-width: none; }
 .legal { margin: 0; max-height: 52vh; overflow: auto; white-space: pre-wrap; font: 12px/1.5 Consolas, 'Cascadia Mono', monospace; color: var(--on-surface-variant); user-select: text; padding: 12px 14px; border-radius: var(--radius); background: var(--fill); }
+
+/* QA round 3 */
+.row { content-visibility: auto; contain-intrinsic-size: auto 60px; } /* long lists only render what is on screen */
+.row:focus-visible { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--fill); }
+.row.played { opacity: .5; } .row.played:hover { opacity: 1; }
+.keys { display: flex; flex-direction: column; gap: 6px; margin-top: 10px; }
+.keyrow { display: flex; align-items: center; gap: 14px; } .keyrow kbd { min-width: 96px; text-align: center; padding: 4px 10px; border-radius: 8px; background: var(--fill-hover); font: 600 12px var(--font); }

@@ -40,6 +40,8 @@ interface State {
   downloads: Record<string, number>
   toast: string | null
   tab: TabId
+  /** Keyboard shortcut cheat sheet. */
+  help: boolean
   /** Full player: open / closing (CSS exit animation) / closed. */
   np: 'closed' | 'open' | 'closing'
   /** Compact always-on-top player window. */
@@ -77,6 +79,7 @@ export const useStore = create<State>((set) => ({
   downloads: {},
   toast: null,
   tab: 'home',
+  help: false,
   np: 'closed',
   mini: false,
   playlistSel: null,
@@ -115,10 +118,13 @@ export function toggleFavorite(id: number): void {
   set({ favorites: favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id] })
   void persist()
 }
-export function addToPlaylist(pid: string, id: number): void {
+export function addToPlaylist(pid: string, id: number): boolean {
   const { playlists, set } = useStore.getState()
+  const already = playlists.find((p) => p.id === pid)?.trackIds.includes(id)
+  if (already) return false
   set({ playlists: playlists.map((p) => (p.id === pid && !p.trackIds.includes(id) ? { ...p, trackIds: [...p.trackIds, id] } : p)) })
   void persist()
+  return true
 }
 
 let toastTimer: ReturnType<typeof setTimeout> | undefined

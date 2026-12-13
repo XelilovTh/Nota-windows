@@ -26,7 +26,7 @@ export function TrackList({ tracks, onRemove, ranked }: { tracks: Track[]; onRem
       {tracks.map((t, i) => {
         const active = cur?.id === t.id
         return (
-          <div key={t.id} className={`row ${active ? 'active' : ''}`} style={{ ['--i' as string]: i }} onDoubleClick={() => playQueue(tracks, i)}
+          <div key={t.id} className={`row ${active ? 'active' : ''}`} style={{ ['--i' as string]: i }} tabIndex={0} aria-label={`${t.title} by ${t.artist}`} onDoubleClick={() => playQueue(tracks, i)} onKeyDown={(e) => { if (e.key === 'Enter' && e.target === e.currentTarget) playQueue(tracks, i) }}
             onMouseEnter={() => { if (t.isOnline && t.onlineId && !offline[t.id]) { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => window.nota.prefetch(t.onlineId as string), 300) } }}
             onMouseLeave={() => clearTimeout(hoverTimer)}>
             {ranked && <div className="rank">{i + 1}</div>}

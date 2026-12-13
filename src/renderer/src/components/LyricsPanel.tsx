@@ -28,12 +28,13 @@ export function LyricsPanel({ track }: { track: Track }) {
   const load = (fresh: boolean): (() => void) => {
     let alive = true
     if (fresh) forgetLyrics(track.id)
-    setLoading(true); setNetError(false); setLyrics(null); setOffset(0); setLang(null)
-    fetchLyrics(track).then((l) => { if (alive) { setLyrics(l); setLoading(false) } })
+    setLoading(true); setNetError(false); setLyrics(null); setOffset(Number(localStorage.getItem(`lyoff:${track.id}`)) || 0); setLang(null)
+    fetchLyrics(track, fresh).then((l) => { if (alive) { setLyrics(l); setLoading(false) } })
       .catch(() => { if (alive) { setNetError(true); setLoading(false) } })
     return () => { alive = false }
   }
   useEffect(() => load(false), [track.id])
+  useEffect(() => { if (offset) localStorage.setItem(`lyoff:${track.id}`, String(offset)); else localStorage.removeItem(`lyoff:${track.id}`) }, [offset, track.id])
 
   const idx = lyrics ? activeLine(lyrics, pos + offset) : -1
   // Scroll only the lyrics box (scrollIntoView would also move the whole overlay).
@@ -68,7 +69,8 @@ export function LyricsPanel({ track }: { track: Track }) {
       if (l) { saveLyrics(track.id, l); setLyrics(l); setLang(null) }
     } catch (e) {
       const m = (e as Error).message
-      notify(m.includes('INSTRUMENTAL') ? 'This track appears to be instrumental.' : m.includes('NO_KEY') ? 'Add a Gemini or Groq API key in Settings first.' : `Transcription failed: ${m.replace(/^Error invoking remote method '[^']+': Error: /, '')}`)
+      const clean = m.replace(/^Error invoking remote method '[^']+': Error: /, '')
+      notify(m.includes('INSTRUMENTAL') ? 'This track appears to be instrumental.' : m.includes('NO_KEY') ? 'Add a Gemini or Groq API key in Settings first.' : /HTTP (400|401|403)/.test(clean) ? 'The API key looks invalid or has no access. Check it in Settings.' : /HTTP 429/.test(clean) ? 'The AI service is rate-limiting you. Try again in a minute.' : `Transcription failed: ${clean}`)
     } finally { setBusy(null) }
   }
 
@@ -100,7 +102,7 @@ export function LyricsPanel({ track }: { track: Track }) {
         {loading && <><div className="skeleton" /><div className="skeleton" style={{ width: '80%' }} /><div className="skeleton" style={{ width: '65%' }} /></>}
         {!loading && !lyrics && (
           <div className="ly-note">
-            <p className="muted">{netError ? "Couldn't reach the lyrics services. Check your connection." : 'No lyrics for this song.'}</p>
+            <p className="muted">{netError ? "Couldn't reach the lyrics services. Check your connection." : /^unknown artist$/i.test(track.artist) ? 'This song has no artist tag, so Nota cannot search for its lyrics. Add the artist with “Edit info”, or import a .lrc file.' : 'No lyrics for this song.'}</p>
             <div className="row-form wrap">
               <button className="btn" onClick={() => load(true)}><Icon name="refresh" size={16} />Search online again</button>
               <button className="btn-ghost" onClick={pickFile}>Import .lrc</button>

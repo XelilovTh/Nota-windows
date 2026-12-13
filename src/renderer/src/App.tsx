@@ -2,13 +2,14 @@
 import { useEffect } from 'react'
 import { useStore, current, allTracks, snapshot, rescan } from './state/store'
 import { Toast } from './components/Toast'
-import { initMediaKeys, restore, toggle, next, prev, applyVolume } from './state/player'
+import { initMediaKeys, restore, toggle, next, prev, applyVolume, seekBy, volumeBy, toggleMute } from './state/player'
 import { PlayerBar } from './components/PlayerBar'
 import { openPlayer, closePlayer } from './state/ui'
 import { NowPlaying } from './components/NowPlaying'
 import { Icon } from './components/Icon'
 import { LensDefs } from './components/ui'
 import { MiniPlayer } from './components/MiniPlayer'
+import { Shortcuts } from './components/Shortcuts'
 import { Home, Library, Search, Settings } from './screens/Screens'
 import { Playlists } from './screens/Playlists'
 import { Charts } from './screens/Charts'
@@ -28,7 +29,12 @@ function setMini(on: boolean): void { useStore.getState().set({ mini: on }); win
 
 export function App() {
   const tab = useStore((s) => s.tab)
-  const setTab = (t: (typeof TABS)[number][0]): void => useStore.getState().set({ tab: t })
+  const setTab = (t: (typeof TABS)[number][0]): void => {
+    const s = useStore.getState()
+    if (s.tab === t && t === 'playlists') s.set({ playlistSel: null }) // clicking the active tab goes back to its overview
+    s.set({ tab: t })
+    document.querySelector('.content')?.scrollTo({ top: 0, behavior: 'smooth' })
+  }
   const np = useStore((s) => s.np)
   const themeMode = useStore((s) => s.settings.themeMode)
   const art = useStore((s) => current(s)?.artworkUrl ?? null)
@@ -47,7 +53,7 @@ export function App() {
         if (c === 'mini') setMini(true)
         else if (c === 'mini-off') useStore.getState().set({ mini: false })
       })
-      window.nota.onDownloadProgress((id, pct) => { const s = useStore.getState(); s.set({ downloads: { ...s.downloads, [id]: pct } }) })
+      window.nota.onDownloadProgress((id, pct) => { const s = useStore.getState(); if (id in s.downloads) s.set({ downloads: { ...s.downloads, [id]: pct } }) }) // ignore late events after a download finished
       if (settings.folders.length) await rescan(settings.folders)
       restore(allTracks(useStore.getState()))
       if (settings.updateCheck) window.nota.checkUpdate().then((r) => { if (r.status === 'available') useStore.getState().set({ update: { version: r.version, url: r.url } }) })
@@ -69,6 +75,15 @@ export function App() {
       if (e.code === 'Space' && !typing && el.tagName !== 'BUTTON' && el.tagName !== 'A' && !el.isContentEditable) { e.preventDefault(); toggle() }
       else if (e.ctrlKey && e.code === 'ArrowRight') next()
       else if (e.ctrlKey && e.code === 'ArrowLeft') prev()
+      else if (!typing && !e.ctrlKey && !e.altKey && el.tagName !== 'BUTTON' && el.tagName !== 'A' && !el.closest('[role=listbox],[role=menu],[role=radiogroup]')) {
+        // plain keys: seek / volume / mute / help (only when nothing interactive has the focus)
+        if (e.code === 'ArrowRight') { e.preventDefault(); seekBy(5) }
+        else if (e.code === 'ArrowLeft') { e.preventDefault(); seekBy(-5) }
+        else if (e.code === 'ArrowUp') { e.preventDefault(); volumeBy(0.05) }
+        else if (e.code === 'ArrowDown') { e.preventDefault(); volumeBy(-0.05) }
+        else if (e.code === 'KeyM') toggleMute()
+        else if (e.key === '?') useStore.getState().set({ help: !useStore.getState().help })
+      }
       else if (e.code === 'Escape') {
         if (useStore.getState().mini) setMini(false)
         else if (useStore.getState().np === 'open') closePlayer()
@@ -157,6 +172,7 @@ export function App() {
       </div>
       {np !== 'closed' && <NowPlaying closing={np === 'closing'} onClose={closePlayer} onClosed={() => useStore.getState().set({ np: 'closed' })} />}
       <Toast />
+      <Shortcuts />
     </>
   )
 }

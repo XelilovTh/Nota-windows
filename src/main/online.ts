@@ -3,7 +3,7 @@ import { createHash } from 'crypto'
 import { createWriteStream } from 'fs'
 import { mkdir, rename, unlink, copyFile, stat, readdir, utimes, readFile, writeFile } from 'fs/promises'
 import { existsSync } from 'fs'
-import { execFile } from 'child_process'
+import { execFile, type ChildProcess } from 'child_process'
 import { join } from 'path'
 import { app } from 'electron'
 import { serveFile } from './files'
@@ -81,10 +81,21 @@ export async function ytDlpPath(): Promise<string> {
   return 'yt-dlp'
 }
 
-function run(bin: string, args: string[], timeout: number): Promise<string> {
-  return new Promise((ok, bad) =>
-    execFile(bin, args, { timeout, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, out, errOut) =>
-      err ? bad(new Error((errOut || err.message).toString().split(/\r?\n/).filter((l) => /ERROR/.test(l))[0] ?? err.message)) : ok(out.toString())))
+const procs = new Map<string, ChildProcess>()
+
+function run(bin: string, args: string[], timeout: number, key?: string): Promise<string> {
+  return new Promise((ok, bad) => {
+    const child = execFile(bin, args, { timeout, windowsHide: true, maxBuffer: 4 * 1024 * 1024 }, (err, out, errOut) => {
+      if (key && procs.get(key) === child) procs.delete(key)
+      err ? bad(new Error((errOut || err.message).toString().split(/\r?\n/).filter((l) => /ERROR/.test(l))[0] ?? err.message)) : ok(out.toString())
+    })
+    if (key) procs.set(key, child)
+  })
+}
+
+/** Kills yt-dlp runs for every track except `keepId`: the user moved on, so those results are no longer wanted. */
+export function cancelResolves(keepId: string): void {
+  for (const [k, c] of procs) if (k !== keepId) { c.kill(); procs.delete(k) }
 }
 
 /** Self-updates the userData copy at most once a week (YouTube breaks extractors regularly). */
@@ -193,7 +204,7 @@ export function resolveStream(id: string, fresh = false): Promise<string> {
     // One retry: the first run of a freshly copied yt-dlp.exe can be slow (antivirus scan) or fail transiently.
     const args = ['-g', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--no-warnings', `https://www.youtube.com/watch?v=${real}`]
     let out: string
-    try { out = await limited(() => run(bin, args, 40_000)) } catch { out = await limited(() => run(bin, args, 40_000)) }
+    try { out = await limited(() => run(bin, args, 40_000, videoId)) } catch (e) { if (!procs.has(videoId) && /killed|SIGTERM/i.test(String(e))) throw e; out = await limited(() => run(bin, args, 40_000, videoId)) }
     const url = out.split(/\r?\n/).find((l) => l.startsWith('http'))
     if (!url) throw new Error('yt-dlp returned no URL')
     urlCache.set(videoId, { url, exp: Date.now() + 90 * 60_000 })

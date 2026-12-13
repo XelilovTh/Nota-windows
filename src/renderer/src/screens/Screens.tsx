@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Track } from '@shared/types'
 import { useStore, persist, notify, useAllTracks, addFolders, removeFolder, rescan, shuffled, type ThemeMode } from '../state/store'
 import { playQueue, toggle } from '../state/player'
@@ -10,6 +10,9 @@ import { Art } from '../components/Art'
 import { Icon } from '../components/Icon'
 import { EmptyState, Range, Segmented, Select, Setting, Switch, SkeletonRows } from '../components/ui'
 import { ACCENTS } from '../theme/accents'
+
+/** Case/diacritic-insensitive text for searching (handles Azerbaijani/Turkish letters like ə ı ö ü ğ ş ç). */
+const fold = (x: string): string => x.replace(/İ/g, 'i').toLowerCase().replace(/ı/g, 'i').replace(/ə/g, 'e').normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 
 const plural = (n: number, one: string, many = one + 's'): string => `${n} ${n === 1 ? one : many}`
 
@@ -64,6 +67,7 @@ export function Library() {
       <div className="row-form">
         <Select label="Sort by" value={sort} onChange={setSort} options={[['title', 'Title'], ['artist', 'Artist'], ['album', 'Album'], ['added', 'Date added']]} />
         <button className="btn-ghost" onClick={() => setDesc(!desc)} aria-label="Toggle sort direction">{desc ? 'Z → A' : 'A → Z'}</button>
+        {tracks.length > 0 && <button className="btn" onClick={() => playQueue(shuffled(tracks), 0)}><Icon name="shuffle" size={16} />Shuffle all</button>}
       </div></div>
     <EmptyLibrary />
     {tracks.length > 0 && <>
@@ -104,7 +108,7 @@ export function Home() {
   const byId = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks])
   const played = recent.map((id) => byId.get(id)).filter((t): t is Track => !!t).slice(0, 8)
   const favCount = tracks.filter((t) => favorites.includes(t.id)).length
-  const mostCount = Object.values(stats).filter((v) => v > 0).length
+  const mostCount = Object.values(stats).filter((v) => v >= 30_000).length
   const added = useMemo(() => tracks.filter((t) => !t.isOnline).sort((a, b) => (b.addedMs ?? 0) - (a.addedMs ?? 0)).slice(0, 8), [tracks])
   const hero = cur ?? played[0] ?? null
   const [charts, setCharts] = useState<Track[]>([])
@@ -139,6 +143,7 @@ export function Home() {
         </div>
       </div>
     )}
+    {tracks.some((t) => !t.isOnline) && <div className="row-form"><button className="btn" onClick={() => playQueue(shuffled(tracks.filter((t) => !t.isOnline)), 0)}><Icon name="shuffle" size={16} />Shuffle my library</button></div>}
     <h2>Your music</h2>
     <div className="quick">
       {([['fav', 'Favorites', 'heart', favCount ? plural(favCount, 'song') : 'Tap ♥ on any song'], ['most', 'Most played', 'chart', plural(mostCount, 'song')], ['recent', 'Recently played', 'refresh', plural(recent.length, 'song')]] as const).map(([id, label, icon, sub], n) => (
@@ -163,18 +168,21 @@ export function Search() {
   const [results, setResults] = useState<Track[]>([])
   const [busy, setBusy] = useState(false)
   const [searched, setSearched] = useState('')
-  const local = q.trim() ? tracks.filter((t) => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(q.toLowerCase())) : []
+  const local = q.trim() ? tracks.filter((t) => fold(`${t.title} ${t.artist} ${t.album}`).includes(fold(q.trim()))) : []
 
+  const searchReq = useRef(0)
   const runOnline = async (): Promise<void> => {
     const query = q.trim()
     if (!query) return
+    const mine = ++searchReq.current
     setBusy(true); setSearched(query)
     try {
       const found = await window.nota.searchOnline(query)
+      if (mine !== searchReq.current) return // a newer search superseded this one
       setResults(found)
       if (found[0]?.onlineId) window.nota.prefetch(found[0].onlineId) // most likely to be played first
-    } catch { setResults([]); notify('Online search failed. Check your connection.') }
-    finally { setBusy(false) }
+    } catch { if (mine === searchReq.current) { setResults([]); notify('Online search failed. Check your connection.') } }
+    finally { if (mine === searchReq.current) setBusy(false) }
   }
 
   return (<><h1>Search</h1>
@@ -296,6 +304,7 @@ function About() {
     <div className="row-form">
       <button className="btn-ghost" onClick={() => setLegal(true)}>Open-source licenses</button>
       <button className="btn-ghost" onClick={() => window.nota.openExternal('https://github.com/XelilovTh/Nota-windows')}>Source code</button>
+      <button className="btn-ghost" onClick={() => useStore.getState().set({ help: true })}>Keyboard shortcuts</button>
     </div>
     <Setting title="Check for updates on startup" desc="Contacts GitHub; sends no identifiers."><Switch label="Check for updates on startup" checked={settings.updateCheck} onChange={(v) => { set({ settings: { ...settings, updateCheck: v } }); void persist() }} /></Setting>
     {open && <Feedback onClose={() => setOpen(false)} version={version} />}
@@ -349,7 +358,7 @@ function CacheSetting() {
   return (
     <Setting title="Stream cache" desc={`${settings.streamCacheMb ? `Up to ${settings.streamCacheMb >= 1000 ? `${settings.streamCacheMb / 1000} GB` : `${settings.streamCacheMb} MB`}` : 'Off'} · using ${mb(stats.bytes)} (${plural(stats.files, 'song')}). Replays and seeks are served from disk.`}>
       <div className="row-form" style={{ margin: 0 }}>
-        <Range label="Stream cache size" min={0} max={2000} value={settings.streamCacheMb} style={{ width: 140 }} onChange={(v) => change(Math.round(v / 100) * 100)} />
+        <Range label="Stream cache size" min={0} max={2000} step={100} value={settings.streamCacheMb} style={{ width: 140 }} onChange={(v) => change(Math.round(v / 100) * 100)} />
         <button className="btn-ghost" onClick={() => { void window.nota.clearCache().then(refresh).then(() => notify('Stream cache cleared.')) }}>Clear</button>
       </div>
     </Setting>

@@ -32,7 +32,7 @@ export function Playlists() {
   const pick = (ids: number[]): Track[] => ids.map((i) => byId.get(i)).filter((t): t is Track => !!t)
   const auto = useMemo(() => ({
     fav: pick(favorites),
-    most: pick(Object.entries(stats).sort((a, b) => b[1] - a[1]).map(([id]) => +id)).filter((t) => (stats[t.id] ?? 0) > 0),
+    most: pick(Object.entries(stats).sort((a, b) => b[1] - a[1]).map(([id]) => +id)).filter((t) => (stats[t.id] ?? 0) >= 30_000),
     recent: pick(recent)
   }), [tracks, favorites, stats, recent])
 
@@ -51,7 +51,7 @@ export function Playlists() {
         {playlists.map((pl, n) => { const ts = pick(pl.trackIds); return <Card key={pl.id} index={n + 3} cover={<Mosaic tracks={ts} name={pl.name} />} title={pl.name} subtitle={ts.length === 1 ? '1 track' : `${ts.length} tracks`} onOpen={() => setSel(pl.id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} /> })}
       </div>
       <h2>New playlist</h2>
-      <div className="row-form"><input className="field" style={{ marginBottom: 0 }} placeholder="Playlist name" aria-label="Playlist name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn" onClick={create}>Create</button></div></>)
+      <div className="row-form"><input className="field" style={{ marginBottom: 0 }} placeholder="Playlist name" aria-label="Playlist name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn" disabled={!name.trim()} onClick={create}>Create</button></div></>)
   }
 
   const custom = playlists.find((p) => p.id === sel)

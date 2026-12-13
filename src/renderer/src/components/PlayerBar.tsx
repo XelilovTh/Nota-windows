@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useStore, current, persist } from '../state/store'
-import { toggle, next, prev, seek, setVolume } from '../state/player'
+import { toggle, next, prev, seek, setVolume, toggleMute } from '../state/player'
 import { GlassSurface } from './Glass'
 import { Art } from './Art'
 import { Icon } from './Icon'
@@ -39,7 +39,7 @@ export function PlayerBar({ onOpen }: { onOpen: () => void }) {
           <Range label="Seek" min={0} max={1000} value={prog * 10} onChange={(v) => seek((v / 1000) * s.durationMs)} />
           <span className="tnum small muted">{fmt(s.durationMs)}</span></div>
       </div>
-      <div className="pb-vol" data-nopen><Visualizer bars={14} className="viz" /><Icon name="volume" size={18} /><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
+      <div className="pb-vol" data-nopen><Visualizer bars={14} className="viz" /><button className="icon" aria-label={s.volume ? 'Mute' : 'Unmute'} title="Mute (M)" onClick={toggleMute}><Icon name={s.volume ? 'volume' : 'mute'} size={18} /></button><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
     </GlassSurface>
   )
 }

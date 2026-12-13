@@ -13,6 +13,7 @@ export function Visualizer({ bars = 28, className }: { bars?: number; className?
     const g = canvas.getContext('2d')!
     const dpr = window.devicePixelRatio || 1
     const w = canvas.clientWidth, h = canvas.clientHeight
+    if (w < bars * 4 || h < 8) return // hidden or too small to draw (e.g. display:none at small window sizes)
     canvas.width = w * dpr; canvas.height = h * dpr; g.scale(dpr, dpr)
     const level = new Float32Array(bars)
     let raf = 0, c1 = '#9aa4ff', c2 = '#c39bff', frame = 0
@@ -32,7 +33,7 @@ export function Visualizer({ bars = 28, className }: { bars?: number; className?
         level[i] += (target - level[i]) * (target > level[i] ? 0.5 : 0.12)
         const bh = Math.max(3, level[i] * h)
         const x = i * (bw + gap)
-        g.beginPath(); g.roundRect(x, h - bh, bw, bh, Math.min(bw / 2, 4)); g.fill()
+        g.beginPath(); g.roundRect(x, h - bh, Math.max(1, bw), bh, Math.max(0, Math.min(bw / 2, 4))); g.fill()
       }
       raf = requestAnimationFrame(draw)
     }

@@ -34,6 +34,7 @@ const api = {
   clearCache: (): Promise<void> => ipcRenderer.invoke('cache:clear'),
   setCacheLimit: (mb: number): void => ipcRenderer.send('cache:limit', mb),
   legal: (): Promise<{ license: string; notices: string }> => ipcRenderer.invoke('legal:get'),
+  cancelResolves: (keepId: string): void => ipcRenderer.send('online:cancel', keepId),
   searchOnline: (q: string): Promise<Track[]> => ipcRenderer.invoke('online:search', q),
   downloadTrack: (videoId: string, location: 'app' | 'music'): Promise<string> => ipcRenderer.invoke('online:download', videoId, location),
   deleteFile: (uri: string): Promise<boolean> => ipcRenderer.invoke('file:delete', uri),

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from 'react'
 import { useStore, current, toggleFavorite, remember, persist } from '../state/store'
-import { toggle, next, prev, seek, jumpTo, setVolume, removeFromQueue, clearUpcoming } from '../state/player'
+import { toggle, next, prev, seek, jumpTo, setVolume, removeFromQueue, clearUpcoming, toggleMute } from '../state/player'
 import { useSleep } from '../state/sleep'
 import { Art } from './Art'
 import { GlassDialog } from './Glass'
@@ -65,7 +65,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
         <div className="controls row2">
           <button className={s.favorites.includes(t.id) ? 'on' : ''} aria-label={s.favorites.includes(t.id) ? 'Remove from favorites' : 'Add to favorites'} title="Favorite" onClick={() => { remember(t); toggleFavorite(t.id) }}><Icon name={s.favorites.includes(t.id) ? 'heart' : 'heartO'} /></button>
           <button className={`sleep-btn ${sleepOn ? 'on' : ''}`} onClick={() => setSleepOpen(true)} title="Sleep timer" aria-label="Sleep timer"><Icon name="moon" /><span className="small">{sleepLabel}</span></button>
-          <div className="np-vol"><Icon name="volume" size={18} /><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
+          <div className="np-vol"><button className="icon" aria-label={s.volume ? 'Mute' : 'Unmute'} title="Mute (M)" onClick={toggleMute}><Icon name={s.volume ? 'volume' : 'mute'} size={18} /></button><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
         </div>
       </div>
       <div className="np-right">
@@ -75,7 +75,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
         </div>
         {panel === 'lyrics' ? <LyricsPanel track={t} /> : (
           <div className="ly-body queue">{s.queue.map((q, i) => (
-            <div key={`${q.id}-${i}`} className={`row ${i === s.index ? 'active' : ''}`} style={{ ['--i' as string]: i }} onClick={() => jumpTo(i)}>
+            <div key={`${q.id}-${i}`} className={`row ${i === s.index ? 'active' : ''} ${i < s.index ? 'played' : ''}`} style={{ ['--i' as string]: i }} onClick={() => jumpTo(i)}>
               <Art track={q} size={40} /><div className="grow"><div className="title">{q.title}</div><div className="muted small">{q.artist}</div></div>
               {i !== s.index && <button className="icon" aria-label={`Remove ${q.title} from queue`} title="Remove from queue" onClick={(e) => { e.stopPropagation(); removeFromQueue(i) }}><Icon name="close" size={18} /></button>}
             </div>))}</div>)}

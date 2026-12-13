@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { Track } from '@shared/types'
 import { TrackList } from '../components/TrackList'
 import { Icon } from '../components/Icon'
@@ -17,9 +17,13 @@ export function Charts() {
   const [tracks, setTracks] = useState<Track[]>([])
   const [state, setState] = useState<'loading' | 'ok' | 'error'>('loading')
 
+  const req = useRef(0)
   const load = (force = false) => {
+    const mine = ++req.current // a newer request (quick genre switching) makes this one stale
     setState('loading')
-    window.nota.charts(genre, force).then((t) => { setTracks(t); setState('ok') }).catch(() => { setState('error'); notify('Could not load charts. Check your connection.') })
+    window.nota.charts(genre, force)
+      .then((t) => { if (mine !== req.current) return; setTracks(t); setState('ok'); if (t[0]?.onlineId) window.nota.prefetch(t[0].onlineId) })
+      .catch(() => { if (mine !== req.current) return; setState('error'); notify('Could not load charts. Check your connection.') })
   }
   useEffect(() => { load() }, [genre])
 

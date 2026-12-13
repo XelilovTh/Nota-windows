@@ -40,7 +40,7 @@ export async function scanFolders(folders: string[], coverDir: string, hideShort
         const meta = await parseFile(file, { skipPostHeaders: true })
         const durationMs = Math.round((meta.format.duration ?? 0) * 1000)
         // Not decodable audio (garbage / zero-length): skip instead of listing a track that can never play.
-        if (!durationMs && !meta.format.codec && !meta.format.container) continue
+        if (!durationMs && !meta.format.codec) continue
         if (hideShort && durationMs > 0 && durationMs < SHORT_MS) continue
         let artworkUrl: string | null = null
         const pic = meta.common.picture?.[0]

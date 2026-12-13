@@ -59,24 +59,42 @@ async function getJson(url: string): Promise<any> {
 }
 
 /** Order: cache -> local .lrc next to file -> LRCLIB -> lyrics.ovh. */
-export async function fetchLyrics(t: Track): Promise<Lyrics | null> {
+const norm = (x: string): string => x.toLowerCase().normalize('NFD').split('').filter((c) => /[a-z0-9]/.test(c)).join('')
+const UNKNOWN_ARTIST = /^unknown artist$/i
+
+/**
+ * Order: cache -> local .lrc next to the file -> LRCLIB -> lyrics.ovh. Songs with no artist tag are never searched online
+ * (a title alone like "Home" matches the wrong song); search hits must match the artist and, when known, the duration.
+ * `skipLocal` is used by "Search online again" so a local .lrc does not shadow the internet.
+ */
+export async function fetchLyrics(t: Track, skipLocal = false): Promise<Lyrics | null> {
   const c = loadCached(t.id)
   if (c !== undefined) return c
   let out: Lyrics | null = null
   try {
-    if (t.path) {
+    if (t.path && !skipLocal) {
       const raw = await window.nota.readFile(t.path.replace(/\.[^.\\/]+$/, '.lrc'))
       if (raw) out = parseLrc(raw, 'Local .lrc')
     }
-    if (!out) {
-      const q = new URLSearchParams({ track_name: t.title, artist_name: t.artist, album_name: t.album, duration: String(Math.round(t.durationMs / 1000)) })
+    const known = !UNKNOWN_ARTIST.test(t.artist.trim())
+    if (!out && known) {
+      const secs = Math.round(t.durationMs / 1000)
+      const q = new URLSearchParams({ track_name: t.title, artist_name: t.artist, album_name: t.album, duration: String(secs) })
       let hit: any = null
       try { hit = await getJson(`https://lrclib.net/api/get?${q}`) } catch { /* fall through to search */ }
-      if (!hit) { const r = await getJson(`https://lrclib.net/api/search?${new URLSearchParams({ track_name: t.title, artist_name: t.artist })}`); hit = r?.[0] }
+      if (!hit) {
+        const r: any[] = (await getJson(`https://lrclib.net/api/search?${new URLSearchParams({ track_name: t.title, artist_name: t.artist })}`)) ?? []
+        hit = r.find((x) => {
+          const a = norm(String(x.artistName ?? '')), mine = norm(t.artist)
+          const artistOk = !!a && (a.includes(mine) || mine.includes(a))
+          const durOk = !secs || !x.duration || Math.abs(Number(x.duration) - secs) <= 6
+          return artistOk && durOk
+        })
+      }
       const raw = hit?.syncedLyrics || hit?.plainLyrics
       if (raw) out = parseLrc(raw, 'LRCLIB')
     }
-    if (!out) {
+    if (!out && known) {
       const j = await getJson(`https://api.lyrics.ovh/v1/${encodeURIComponent(t.artist)}/${encodeURIComponent(t.title)}`)
       if (j?.lyrics) out = parseLrc(j.lyrics, 'lyrics.ovh')
     }

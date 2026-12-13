@@ -70,7 +70,8 @@ function load(crossfade = false): void {
   const t = current(st())
   if (!t) return
   ensureGraph()
-  st().set({ recent: [t.id, ...st().recent.filter((x) => x !== t.id)].slice(0, 50) })
+  listen = { id: t.id, ms: 0, counted: false }
+  if (t.isOnline && t.onlineId) window.nota.cancelResolves(t.onlineId) // stop resolving tracks the user already skipped
   const out = active
   const inc = crossfade && !out.paused ? other() : out
   if (inc === out) { stopFade(); out.volume = master() }
@@ -122,7 +123,7 @@ export function toggle(): void {
   if (!active.src) return
   ensureGraph()
   if (active.paused) void active.play()
-  else active.pause()
+  else { if (fade) stopFade(); active.pause() } // finishing the fade first: otherwise the outgoing track would keep playing
 }
 
 /** `auto` = the track ended / crossfade point reached (not a user skip); `fade` = overlap with the next track. */
@@ -169,11 +170,26 @@ export function setVolume(v: number): void {
   if (!fade) { A.volume = v; B.volume = v }
   clearTimeout(volTimer); volTimer = setTimeout(() => void persist(), 400)
 }
+let preMute = 0
+/** Mute / unmute (remembers the previous level). */
+export function toggleMute(): void {
+  const v = master()
+  if (v > 0) { preMute = v; setVolume(0) } else setVolume(preMute || 0.7)
+}
+export function seekBy(sec: number): void {
+  if (!isFinite(active.duration)) return
+  active.currentTime = Math.min(Math.max(0, active.currentTime + sec), active.duration)
+}
+export function volumeBy(delta: number): void { setVolume(Math.min(1, Math.max(0, +(master() + delta).toFixed(2)))) }
+
 /** Applies the saved volume to the audio elements (the store only holds the number). */
 export function applyVolume(): void { A.volume = master(); B.volume = master() }
 
 /* ---------- element events (only the active element drives the UI) ---------- */
 let retry = { id: 0, n: 0 }
+let skips = 0 // consecutive unplayable tracks skipped automatically
+/** Listening time of the current track: it joins "Recently played" only after ~10 s (or half of a very short track). */
+let listen = { id: 0, ms: 0, counted: false }
 let lastTick = 0
 let lastSave = 0
 let lastPos = 0
@@ -186,7 +202,7 @@ for (const el of [A, B]) {
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'
   })
   el.addEventListener('ended', () => { if (mine()) next(true) })
-  el.addEventListener('playing', () => { if (mine()) retry = { id: 0, n: 0 } })
+  el.addEventListener('playing', () => { if (mine()) { retry = { id: 0, n: 0 }; skips = 0 } })
   for (const ev of ['loadstart', 'waiting']) el.addEventListener(ev, () => { if (mine()) st().set({ buffering: true }) })
   for (const ev of ['playing', 'canplay', 'error', 'emptied', 'pause']) el.addEventListener(ev, () => { if (mine() && (ev !== 'pause' || el.readyState >= 3)) st().set({ buffering: false }) })
   el.addEventListener('error', () => {
@@ -203,7 +219,9 @@ for (const el of [A, B]) {
       }
     }
     st().set({ playing: false })
-    if (t) notify(t.isOnline ? `Can't stream “${t.title}”. Check your connection or update yt-dlp.` : `Can't play “${t.title}”.`)
+    if (t) notify(t.isOnline ? `Can't stream “${t.title}”. Check your connection or update yt-dlp.` : t.path ? `Can't play “${t.title}” (file missing or damaged).` : `Can't play “${t.title}”.`)
+    const { queue, index } = st()
+    if (t && skips < 3 && index + 1 < queue.length) { skips++; setTimeout(() => { if (current(st())?.id === t.id) next(true) }, 900) }
   })
   el.addEventListener('durationchange', () => { if (mine() && isFinite(el.duration)) st().set({ durationMs: el.duration * 1000 }) })
   el.addEventListener('timeupdate', () => {
@@ -214,6 +232,13 @@ for (const el of [A, B]) {
     if (t && !el.paused && lastTick && delta < 1500) {
       const stats = st().stats
       st().set({ stats: { ...stats, [t.id]: (stats[t.id] ?? 0) + delta } })
+      if (listen.id === t.id) {
+        listen.ms += delta
+        if (!listen.counted && listen.ms >= Math.min(10_000, t.durationMs * 0.5 || 10_000)) {
+          listen.counted = true
+          st().set({ recent: [t.id, ...st().recent.filter((x) => x !== t.id)].slice(0, 50) })
+        }
+      }
     }
     lastTick = now
     st().set({ positionMs: el.currentTime * 1000 })
@@ -225,8 +250,15 @@ for (const el of [A, B]) {
     // Start the crossfade when the remaining time reaches the configured overlap.
     const cf = st().settings.crossfadeSec
     const { repeat, stopAfterTrack, queue, index, shuffle } = st()
-    if (cf > 0 && !fade && !stopAfterTrack && repeat !== 'one' && isFinite(el.duration) && el.duration > cf * 2 && el.duration - el.currentTime <= cf && (shuffle || repeat === 'all' || index + 1 < queue.length)) next(true, true)
+    if (cf > 0 && !fade && !stopAfterTrack && repeat !== 'one' && isFinite(el.duration) && el.duration > cf * 2 && el.duration - el.currentTime <= cf && hasNextTrack(queue.length, index, shuffle, repeat)) next(true, true)
   })
+}
+
+/** True when `next(true)` would really start another track (not end the queue). */
+function hasNextTrack(len: number, index: number, shuffle: boolean, repeat: string): boolean {
+  if (repeat === 'all') return len > 0
+  if (len < 2) return false
+  return shuffle ? played.size < len : index + 1 < len
 }
 
 /** Restores the last queue paused at the saved position (no autoplay). */

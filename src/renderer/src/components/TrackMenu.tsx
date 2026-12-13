@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import type { Track } from '@shared/types'
 import { useStore, addToPlaylist, remember, downloadOffline, removeDownload, createPlaylist, editTrack, deleteTrack, notify } from '../state/store'
-import { addToQueue } from '../state/player'
+import { addToQueue, playQueue } from '../state/player'
 import { Popover } from './ui'
 import { GlassDialog } from './Glass'
 import { Icon } from './Icon'
@@ -17,7 +17,7 @@ export function TrackMenu({ track, anchor, onClose }: { track: Track; anchor: DO
   const [draft, setDraft] = useState({ title: track.title, artist: track.artist, album: track.album })
   const local = !track.isOnline && !!track.path
 
-  const addTo = (id: string): void => { remember(track); addToPlaylist(id, track.id); notify('Added to playlist.'); onClose() }
+  const addTo = (id: string): void => { remember(track); notify(addToPlaylist(id, track.id) ? 'Added to playlist.' : 'Already in this playlist.'); onClose() }
   const create = (): void => {
     if (!name.trim()) return
     remember(track)
@@ -45,6 +45,7 @@ export function TrackMenu({ track, anchor, onClose }: { track: Track; anchor: DO
     <Popover anchor={anchor} onClose={onClose} align="right">
       {page === 'main' ? (
         <div className="menu">
+          <button onClick={() => { playQueue([track], 0); onClose() }}><Icon name="play" size={18} />Play</button>
           <button onClick={() => { addToQueue(track, true); notify('Will play next.'); onClose() }}><Icon name="next" size={18} />Play next</button>
           <button onClick={() => { addToQueue(track); notify('Added to queue.'); onClose() }}><Icon name="queue" size={18} />Add to queue</button>
           <button onClick={() => setPage('playlists')}><Icon name="playlist" size={18} />Add to playlist<span className="mi-check"><Icon name="chevronR" size={18} /></span></button>

@@ -9,7 +9,7 @@ import { translateLines, TARGET_LANGUAGES } from './translate'
 import { artColors } from './colors'
 import { sendFeedback, checkUpdate, openExternalSafe, PRIVACY_URL, type FeedbackCategory } from './web'
 import { keyStatus, setKey, transcribeGemini, transcribeGroq, type Provider } from './ai'
-import { searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, warmup, topCharts, setCacheLimitMb, cacheStats, clearCache } from './online'
+import { cancelResolves, searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, warmup, topCharts, setCacheLimitMb, cacheStats, clearCache } from './online'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'nota-file', privileges: { stream: true, supportFetchAPI: true, bypassCSP: true, corsEnabled: true } },
@@ -105,11 +105,17 @@ function setMini(on: boolean): void {
 const winStatePath = (): string => join(app.getPath('userData'), 'window.json')
 
 /** Atomic write (tmp + rename) so a crash mid-write can't leave a truncated store. */
-async function writeAtomic(file: string, data: string): Promise<void> {
-  await mkdir(app.getPath('userData'), { recursive: true })
-  const tmp = file + '.tmp'
-  await writeFile(tmp, data)
-  await rename(tmp, file)
+let writeChain: Promise<unknown> = Promise.resolve()
+/** Atomic write (tmp + rename), serialized: concurrent saves can no longer fight over one temp file. */
+function writeAtomic(file: string, data: string): Promise<void> {
+  const job = writeChain.then(async () => {
+    await mkdir(app.getPath('userData'), { recursive: true })
+    const tmp = `${file}.${process.pid}.${Date.now()}.tmp`
+    await writeFile(tmp, data)
+    await rename(tmp, file)
+  })
+  writeChain = job.catch(() => {})
+  return job
 }
 
 interface WinState { x?: number; y?: number; width: number; height: number; maximized?: boolean }
@@ -180,6 +186,7 @@ app.whenReady().then(() => {
 
   protocol.handle('nota-online', (req) => proxyStream(onlineIdFrom(req.url), req.headers.get('range')).catch((e) => { console.error('[nota-online]', String(e)); return new Response('error', { status: 502 }) }))
 
+  ipcMain.on('online:cancel', (_e, keepId: string) => cancelResolves(String(keepId)))
   ipcMain.on('online:prefetch', (_e, videoId: string) => prefetchStream(videoId))
   const chartCache = new Map<number, { at: number; tracks: unknown }>()
   ipcMain.handle('charts:get', async (_e, genreId: number, force: boolean) => {
