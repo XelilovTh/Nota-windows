@@ -2,7 +2,7 @@ import type { Track } from '@shared/types'
 
 export interface LyricWord { timeMs: number; text: string }
 export interface LyricLine { timeMs: number; text: string; words?: LyricWord[] }
-export interface Lyrics { synced: boolean; lines: LyricLine[]; source: string }
+export interface Lyrics { synced: boolean; lines: LyricLine[]; source: string; /** language -> translated text per line (same order as lines) */ translations?: Record<string, string[]> }
 
 const TAG = /\[(\d+):(\d+(?:\.\d+)?)\]/g
 const WORD = /<(\d+):(\d+(?:\.\d+)?)>/g
@@ -85,3 +85,15 @@ export async function fetchLyrics(t: Track): Promise<Lyrics | null> {
 export async function importLrc(t: Track, raw: string): Promise<Lyrics | null> {
   const l = parseLrc(raw, 'Imported .lrc'); saveLyrics(t.id, l); return l
 }
+
+/** Translates all lines (cached per language on the lyrics object and in localStorage). */
+export async function translateLyrics(trackId: number, l: Lyrics, language: string): Promise<Lyrics> {
+  if (l.translations?.[language]) return l
+  const out = await window.nota.translate(l.lines.map((x) => x.text), language)
+  const next: Lyrics = { ...l, translations: { ...(l.translations ?? {}), [language]: out } }
+  saveLyrics(trackId, next)
+  return next
+}
+
+/** True when a translation adds nothing (identical to the original line). */
+export const sameText = (a: string, b: string): boolean => a.trim().toLowerCase() === b.trim().toLowerCase()

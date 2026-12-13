@@ -67,3 +67,8 @@ input[type=range] { accent-color: var(--primary); }
 .chips button { padding: 6px 14px; border-radius: var(--radius-pill); background: var(--glass-subtle); border: 1px solid var(--border-edge); color: var(--on-surface-variant); }
 .chips button.sel { background: var(--lens-fill); color: var(--on-surface); border-color: var(--lens-rim-bright); }
 .rank { width: 28px; text-align: right; color: var(--on-surface-variant); font-size: 13px; }
+
+.ly-tr { font-size: 16px; font-weight: 400; color: var(--on-surface-variant); margin-top: 2px; }
+.ly-tools button.on { background: var(--lens-fill); }
+
+.ly-tools { flex-wrap: wrap; } .ly-tools button { white-space: nowrap; }

@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import type { Track } from '@shared/types'
 import { useStore, persist, notify, useAllTracks, type ThemeMode } from '../state/store'
 import { TrackList } from '../components/TrackList'
@@ -85,6 +85,7 @@ export function Settings() {
     <h2>Appearance</h2>
     <select value={settings.themeMode} onChange={(e) => { set({ settings: { ...settings, themeMode: e.target.value as ThemeMode } }); void persist() }}>
       <option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select>
+    <AiKeys />
     <h2>Online &amp; Offline Storage</h2>
     <select value={settings.offlineLocation} onChange={(e) => { set({ settings: { ...settings, offlineLocation: e.target.value as 'app' | 'music' } }); void persist() }}>
       <option value="app">App data (private)</option><option value="music">Music/Nota folder</option></select>
@@ -94,4 +95,26 @@ export function Settings() {
     <div className="row-form"><button className="btn" onClick={addFolders}>Add music folder</button>
       <button className="btn" disabled={scanning || !settings.folders.length} onClick={() => rescan(settings.folders)}>{scanning ? 'Scanning…' : 'Rescan'}</button></div>
     <label className="check"><input type="checkbox" checked={settings.hideShortTracks} onChange={(e) => { set({ settings: { ...settings, hideShortTracks: e.target.checked } }); void persist() }} /> Hide tracks shorter than 30 s</label></>)
+}
+
+function AiKeys() {
+  const [status, setStatus] = useState<{ gemini: boolean; groq: boolean }>({ gemini: false, groq: false })
+  const [draft, setDraft] = useState<{ gemini: string; groq: string }>({ gemini: '', groq: '' })
+  const refresh = () => window.nota.keyStatus().then(setStatus)
+  useEffect(() => { void refresh() }, [])
+  const save = async (p: 'gemini' | 'groq', key: string | null) => {
+    try { await window.nota.setKey(p, key); setDraft({ ...draft, [p]: '' }); await refresh(); notify(key ? 'API key saved (encrypted).' : 'API key removed.') }
+    catch { notify('Could not store the key securely.') }
+  }
+  const row = (p: 'gemini' | 'groq', label: string) => (
+    <div className="row-form">
+      <span style={{ width: 90 }}>{label}</span>
+      <input className="field" style={{ marginBottom: 0 }} type="password" autoComplete="off" placeholder={status[p] ? 'Saved — enter a new key to replace' : 'Paste API key'}
+        value={draft[p]} onChange={(e) => setDraft({ ...draft, [p]: e.target.value })} />
+      <button className="btn" disabled={!draft[p].trim()} onClick={() => save(p, draft[p])}>Save</button>
+      {status[p] && <button className="btn-ghost danger" onClick={() => save(p, null)}>Remove</button>}
+    </div>)
+  return (<><h2>AI lyrics transcription</h2>
+    {row('gemini', 'Gemini')}{row('groq', 'Groq')}
+    <div className="muted small">Keys are encrypted with Windows secure storage and never shown again. Used only to transcribe songs you choose.</div></>)
 }

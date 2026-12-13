@@ -4,6 +4,8 @@ import { createReadStream } from 'fs'
 import { Readable } from 'stream'
 import { readFile, writeFile, mkdir, stat, unlink } from 'fs/promises'
 import { scanFolders } from './library'
+import { translateLines, TARGET_LANGUAGES } from './translate'
+import { keyStatus, setKey, transcribeGemini, transcribeGroq, type Provider } from './ai'
 import { searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, topCharts } from './online'
 
 protocol.registerSchemesAsPrivileged([
@@ -99,6 +101,28 @@ app.whenReady().then(() => {
       if (hit) return hit.tracks // a stale chart beats an error screen
       throw e
     }
+  })
+  ipcMain.handle('translate:lines', (_e, lines: string[], language: string) => translateLines(lines, language))
+  ipcMain.handle('translate:languages', () => TARGET_LANGUAGES)
+  ipcMain.handle('keys:status', keyStatus)
+  ipcMain.handle('keys:set', (_e, p: Provider, key: string | null) => setKey(p, key))
+  // Transcription: tries the chosen provider first, then the other one if it is configured. Returns Enhanced LRC.
+  ipcMain.handle('ai:transcribe', async (_e, fileUri: string, provider: Provider, title: string, artist: string) => {
+    const file = decodeURIComponent(new URL(fileUri).pathname.slice(1))
+    const order: Provider[] = provider === 'gemini' ? ['gemini', 'groq'] : ['groq', 'gemini']
+    const status = await keyStatus()
+    let lastErr: Error | null = null
+    for (const p of order) {
+      if (!status[p]) continue
+      try {
+        const lrc = p === 'gemini' ? await transcribeGemini(file, title, artist) : await transcribeGroq(file)
+        const dir = join(app.getPath('documents'), 'Nota', 'Lyrics')
+        await mkdir(dir, { recursive: true })
+        await writeFile(join(dir, `${artist} - ${title}`.replace(/[<>:"/|?*]/g, '_') + '.lrc'), lrc)
+        return { lrc, provider: p }
+      } catch (e) { lastErr = e as Error; if (lastErr.message === 'INSTRUMENTAL') throw lastErr }
+    }
+    throw lastErr ?? new Error('NO_KEY')
   })
   ipcMain.handle('online:search', (_e, q: string) => searchOnline(q))
   ipcMain.handle('online:download', async (e, videoId: string, location: 'app' | 'music') => {

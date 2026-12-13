@@ -9,6 +9,12 @@ const api = {
   readFile: (p: string): Promise<string | null> => ipcRenderer.invoke('file:read', p),
   prefetch: (videoId: string): void => ipcRenderer.send('online:prefetch', videoId),
   charts: (genreId: number, force = false): Promise<Track[]> => ipcRenderer.invoke('charts:get', genreId, force),
+  translate: (lines: string[], language: string): Promise<string[]> => ipcRenderer.invoke('translate:lines', lines, language),
+  languages: (): Promise<string[]> => ipcRenderer.invoke('translate:languages'),
+  keyStatus: (): Promise<{ gemini: boolean; groq: boolean }> => ipcRenderer.invoke('keys:status'),
+  setKey: (p: 'gemini' | 'groq', key: string | null): Promise<void> => ipcRenderer.invoke('keys:set', p, key),
+  transcribe: (fileUri: string, provider: 'gemini' | 'groq', title: string, artist: string): Promise<{ lrc: string; provider: string }> =>
+    ipcRenderer.invoke('ai:transcribe', fileUri, provider, title, artist),
   searchOnline: (q: string): Promise<Track[]> => ipcRenderer.invoke('online:search', q),
   downloadTrack: (videoId: string, location: 'app' | 'music'): Promise<string> => ipcRenderer.invoke('online:download', videoId, location),
   deleteFile: (uri: string): Promise<boolean> => ipcRenderer.invoke('file:delete', uri),
