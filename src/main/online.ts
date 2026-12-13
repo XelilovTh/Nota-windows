@@ -317,3 +317,71 @@ export async function downloadTrack(videoId: string, dir: string, onProgress: (p
     throw e
   }
 }
+
+/* ---- background music video resolver (experimental, silent MP4 stream synced to NowPlaying) ---- */
+const videoUrlCache = new Map<string, { url: string | null; exp: number }>()
+const videoPending = new Map<string, Promise<string | null>>()
+
+function scoreMusicVideo(it: any, artist: string, title: string, durationMs: number): number {
+  const vTitle = String(it?.title?.text ?? it?.title?.toString?.() ?? '')
+  const vAuthor = String(it?.author?.name ?? '')
+  const vt = norm(vTitle), tt = norm(title), va = norm(vAuthor), ta = norm(artist.split(',')[0])
+  if (!vt || !tt) return -10
+  let sc = 0
+  if (vt.includes(tt)) sc += 4
+  if (ta && (va.includes(ta) || vt.includes(ta))) sc += 3
+  if (/official\s*(music\s*)?video|music\s*video|m\/v|\bmv\b/i.test(vTitle)) sc += 3
+  const badRe = /lyric|lyrics|karaoke|instrumental|cover|remix|reaction|review|live|concert|teaser|trailer|shorts|slowed|reverb|8d|1 hour|loop/i
+  if (badRe.test(vTitle) && !badRe.test(title)) sc -= 5
+  const sec = Number(it?.duration?.seconds ?? 0)
+  if (durationMs > 0 && sec > 0) {
+    const diff = Math.abs(sec * 1000 - durationMs)
+    if (diff <= 15_000) sc += 3
+    else if (diff <= 35_000) sc += 1
+    else if (diff > 60_000) sc -= 6
+  }
+  return sc
+}
+
+/** Finds a matching official music video on YouTube and returns a <=720p MP4 stream URL, or null if none fits. */
+export function resolveMusicVideo(title: string, artist: string, durationMs = 0): Promise<string | null> {
+  const cleanArtist = artist.trim()
+  const cleanTitle = title.trim()
+  if (!cleanTitle || !cleanArtist || /^unknown artist$/i.test(cleanArtist)) return Promise.resolve(null)
+  const key = `${norm(cleanArtist)}|${norm(cleanTitle)}`
+  const hit = videoUrlCache.get(key)
+  if (hit && hit.exp > Date.now()) return Promise.resolve(hit.url)
+  const inflight = videoPending.get(key)
+  if (inflight) return inflight
+
+  const p = (async (): Promise<string | null> => {
+    try {
+      const innertube = await yt()
+      const r = await Promise.race([
+        innertube.search(`${cleanArtist} ${cleanTitle} official music video`, { type: 'video' }),
+        new Promise<never>((_, bad) => setTimeout(() => bad(new Error('video search timeout')), 12_000))
+      ])
+      const items: any[] = (r.videos ?? r.results ?? []).filter((x: any) => x?.id && (x.type === 'Video' || x.duration?.seconds))
+      const best = items
+        .slice(0, 8)
+        .map((it) => ({ id: String(it.id), s: scoreMusicVideo(it, cleanArtist, cleanTitle, durationMs) }))
+        .sort((a, b) => b.s - a.s)[0]
+      if (!best || best.s < 6) {
+        videoUrlCache.set(key, { url: null, exp: Date.now() + 30 * 60_000 })
+        return null
+      }
+      const bin = await ytDlpPath()
+      const args = ['-g', '-f', 'bestvideo[height<=720][ext=mp4]/best[height<=720][ext=mp4]', '--no-playlist', '--no-warnings', `https://www.youtube.com/watch?v=${best.id}`]
+      const out = await limited(() => run(bin, args, 25_000, `vid:${key}`))
+      const url = out.split(/\r?\n/).find((l) => l.startsWith('http')) ?? null
+      videoUrlCache.set(key, { url, exp: Date.now() + (url ? 90 : 30) * 60_000 })
+      return url
+    } catch {
+      videoUrlCache.set(key, { url: null, exp: Date.now() + 10 * 60_000 })
+      return null
+    }
+  })().finally(() => videoPending.delete(key))
+
+  videoPending.set(key, p)
+  return p
+}

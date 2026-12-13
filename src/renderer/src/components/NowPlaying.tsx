@@ -7,6 +7,7 @@ import { Art } from './Art'
 import { GlassDialog } from './Glass'
 import { LyricsPanel } from './LyricsPanel'
 import { MeshBg } from './MeshBg'
+import { VideoBg } from './VideoBg'
 import { Icon } from './Icon'
 import { Range, Segmented } from './ui'
 import { Visualizer } from './Visualizer'
@@ -26,6 +27,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
   const [focus, setFocus] = useState(false)
   const [idle, setIdle] = useState(false)
   const [dlOpen, setDlOpen] = useState(false)
+  const [videoOn, setVideoOn] = useState(true)
   const [, tick] = useState(0)
   const [drag, setDrag] = useState<number | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
@@ -99,6 +101,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
       onPointerMove={wakeControls} onPointerDown={wakeControls}
       onAnimationEnd={(e) => { if (closing && e.target === e.currentTarget) onClosed() }}>
       <MeshBg art={t.artworkUrl ?? undefined} className="np-bg-canvas" />
+      <VideoBg trackKey={String(t.id)} title={t.title} artist={t.artist} durationMs={s.durationMs || t.durationMs} playing={s.playing} positionMs={s.positionMs} enabled={videoOn} />
       <button className="np-close" onClick={onClose} title="Close (Esc)" aria-label="Close player"><Icon name="down" size={24} /></button>
       <div className="np-left" onPointerMove={tilt} onPointerLeave={untilt}>
         <div ref={art} className={`np-art ${s.playing ? '' : 'paused'}`}><div key={t.id} className="np-art-swap"><Art track={t} size={350} vt="np-art" /></div></div>
@@ -141,6 +144,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
         <div className="np-right-head">
           <Segmented value={panel} onChange={(v) => { setPanel(v); if (v === 'queue') setFocus(false) }} options={[['lyrics', 'Lyrics'], ['queue', 'Up next']]} />
           {panel === 'lyrics' && <div className="queue-actions">
+            <button className={`btn-ghost ${videoOn ? 'on' : ''}`} aria-pressed={videoOn} title="Background music video" onClick={() => setVideoOn((v) => !v)}><Icon name="play" size={16} />Video</button>
             <button className={`btn-ghost ${dlOpen ? 'on' : ''}`} aria-pressed={dlOpen} title="Desktop lyrics window" onClick={() => void window.nota.toggleDesktopLyrics().then(setDlOpen)}><Icon name="lyricsWindow" size={16} />Desktop</button>
             <button className={`btn-ghost ${focus ? 'on' : ''}`} aria-pressed={focus} title="Focus mode" onClick={() => { setFocus((f) => !f); setIdle(false) }}><Icon name="focus" size={16} />{focus ? 'Exit focus' : 'Focus'}</button>
           </div>}

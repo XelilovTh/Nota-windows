@@ -51,6 +51,7 @@ const api = {
   legal: (): Promise<{ license: string; notices: string }> => ipcRenderer.invoke('legal:get'),
   cancelResolves: (keepId: string): void => ipcRenderer.send('online:cancel', keepId),
   searchOnline: (q: string): Promise<Track[]> => ipcRenderer.invoke('online:search', q),
+  resolveVideo: (title: string, artist: string, durationMs: number): Promise<string | null> => ipcRenderer.invoke('online:video', title, artist, durationMs),
   downloadTrack: (videoId: string, location: 'app' | 'music'): Promise<string> => ipcRenderer.invoke('online:download', videoId, location),
   deleteFile: (uri: string): Promise<boolean> => ipcRenderer.invoke('file:delete', uri),
   onDownloadProgress: (cb: (videoId: string, pct: number) => void): void => {
