@@ -15,6 +15,8 @@
   --lens-fill: rgba(255,255,255,.18); --lens-rim-bright: rgba(255,255,255,.22); --lens-rim-soft: rgba(255,255,255,.03);
   --sheen-top: rgba(255,255,255,.09); --sheen-subtle: rgba(255,255,255,.05); --border-bottom-rim: rgba(255,255,255,.08);
 
+  --sel-bg: rgba(255,255,255,.18); --control-border: rgba(255,255,255,.20); --ly-dim: .35; --focus: rgba(255,255,255,.85);
+
   --screen-pad: 20px; --gap: 8px; --section-gap: 16px; --card-pad: 16px; --row-pad: 10px;
   --radius-sm: 10px; --radius: 16px; --radius-lg: 24px; --radius-pill: 999px;
   --sidebar-w: 220px; --player-bar-h: 84px; --titlebar-h: 40px;
@@ -22,6 +24,7 @@
   --blur: 28px;
 }
 :root[data-theme='light'] {
+  --sel-bg: rgba(0,0,0,.09); --control-border: rgba(0,0,0,.22); --ly-dim: .55; --focus: rgba(0,0,0,.8);
   --primary: #111111; --on-primary: #ffffff;
   --bg: #ffffff; --surface: #ffffff; --on-surface: #111111;
   --surface-variant: #f2f2f2; --on-surface-variant: #666666; --outline: #e5e5e5;

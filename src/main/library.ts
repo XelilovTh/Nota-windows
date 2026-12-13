@@ -26,7 +26,7 @@ function idFor(path: string): number {
   return parseInt(createHash('sha1').update(path).digest('hex').slice(0, 12), 16)
 }
 
-export async function scanFolders(folders: string[], coverDir: string, hideShort: boolean): Promise<Track[]> {
+export async function scanFolders(folders: string[], coverDir: string, hideShort: boolean, onProgress?: (found: number) => void): Promise<Track[]> {
   await mkdir(coverDir, { recursive: true })
   const tracks: Track[] = []
   const seen = new Set<string>()
@@ -38,6 +38,8 @@ export async function scanFolders(folders: string[], coverDir: string, hideShort
         const id = idFor(file)
         const meta = await parseFile(file, { skipPostHeaders: true })
         const durationMs = Math.round((meta.format.duration ?? 0) * 1000)
+        // Not decodable audio (garbage / zero-length): skip instead of listing a track that can never play.
+        if (!durationMs && !meta.format.codec && !meta.format.container) continue
         if (hideShort && durationMs > 0 && durationMs < SHORT_MS) continue
         let artworkUrl: string | null = null
         const pic = meta.common.picture?.[0]
@@ -47,7 +49,7 @@ export async function scanFolders(folders: string[], coverDir: string, hideShort
           if (!exists) await writeFile(cover, pic.data)
           artworkUrl = 'nota-file:///' + encodeURIComponent(cover)
         }
-        await stat(file)
+        const addedMs = (await stat(file)).mtimeMs
         tracks.push({
           id,
           uri: 'nota-file:///' + encodeURIComponent(file),
@@ -57,10 +59,13 @@ export async function scanFolders(folders: string[], coverDir: string, hideShort
           album: meta.common.album || 'Unknown album',
           durationMs,
           folder: basename(dirname(file)),
+          folderPath: dirname(file),
+          addedMs,
           isOnline: false,
           onlineId: null,
           artworkUrl
         })
+        if (tracks.length % 25 === 0) onProgress?.(tracks.length)
       } catch {
         /* unreadable file: skip */
       }

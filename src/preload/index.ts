@@ -8,6 +8,8 @@ const api = {
   storeSet: (d: Record<string, unknown>): Promise<void> => ipcRenderer.invoke('store:set', d),
   pickFolders: (): Promise<string[]> => ipcRenderer.invoke('library:pick'),
   scan: (folders: string[], hideShort: boolean): Promise<Track[]> => ipcRenderer.invoke('library:scan', folders, hideShort),
+  missingFolders: (folders: string[]): Promise<string[]> => ipcRenderer.invoke('library:missing', folders),
+  onScanProgress: (cb: (n: number) => void): void => { ipcRenderer.on('library:progress', (_e, n) => cb(n)) },
   readFile: (p: string): Promise<string | null> => ipcRenderer.invoke('file:read', p),
   prefetch: (videoId: string): void => ipcRenderer.send('online:prefetch', videoId),
   charts: (genreId: number, force = false): Promise<Track[]> => ipcRenderer.invoke('charts:get', genreId, force),
@@ -18,7 +20,7 @@ const api = {
   transcribe: (fileUri: string, provider: 'gemini' | 'groq', title: string, artist: string): Promise<{ lrc: string; provider: string }> =>
     ipcRenderer.invoke('ai:transcribe', fileUri, provider, title, artist),
   sendFeedback: (category: string, message: string, contact: string): Promise<'sent' | 'rate_limited' | 'failed'> => ipcRenderer.invoke('feedback:send', category, message, contact),
-  checkUpdate: (): Promise<{ version: string; url: string } | null> => ipcRenderer.invoke('update:check'),
+  checkUpdate: (): Promise<{ status: 'available'; version: string; url: string } | { status: 'latest' } | { status: 'error' }> => ipcRenderer.invoke('update:check'),
   openExternal: (url: string): void => ipcRenderer.send('open:external', url),
   privacyUrl: (): Promise<string> => ipcRenderer.invoke('app:privacyUrl'),
   searchOnline: (q: string): Promise<Track[]> => ipcRenderer.invoke('online:search', q),

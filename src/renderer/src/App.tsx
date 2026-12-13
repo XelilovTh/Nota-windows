@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useStore, persist, allTracks, snapshot } from './state/store'
+import { useStore, allTracks, snapshot, rescan } from './state/store'
 import { Toast } from './components/Toast'
 import { initMediaKeys, restore, toggle, next, prev, applyVolume } from './state/player'
 import { PlayerBar } from './components/PlayerBar'
@@ -20,13 +20,14 @@ export function App() {
     void (async () => {
       const d = (await window.nota.storeGet()) as Partial<ReturnType<typeof useStore.getState>>
       const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], offlineLocation: 'app' as const, updateCheck: true, ...(d.settings ?? {}) }
-      useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], online: d.online ?? {}, offline: d.offline ?? {}, stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1, scanning: settings.folders.length > 0 })
+      useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], online: d.online ?? {}, offline: d.offline ?? {}, stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1, })
       applyVolume()
+      window.nota.onScanProgress((n) => useStore.getState().set({ scanCount: n }))
       initMediaKeys()
       window.nota.onDownloadProgress((id, pct) => { const s = useStore.getState(); s.set({ downloads: { ...s.downloads, [id]: pct } }) })
-      if (settings.folders.length) useStore.getState().set({ tracks: await window.nota.scan(settings.folders, settings.hideShortTracks), scanning: false })
+      if (settings.folders.length) await rescan(settings.folders)
       restore(allTracks(useStore.getState()))
-      if (settings.updateCheck) window.nota.checkUpdate().then((u) => useStore.getState().set({ update: u }))
+      if (settings.updateCheck) window.nota.checkUpdate().then((r) => { if (r.status === 'available') useStore.getState().set({ update: { version: r.version, url: r.url } }) })
     })()
   }, [])
 
@@ -64,15 +65,19 @@ export function App() {
 
   const Screen = TABS.find((t) => t[0] === tab)![2]
   return (
-    <div className="app">
-      <div className="titlebar">Nota</div>
-      <GlassSurface className="sidebar">
-        {TABS.map(([id, label]) => <button key={id} className={`nav ${tab === id ? 'sel' : ''}`} onClick={() => setTab(id)}>{label}</button>)}
-      </GlassSurface>
-      <main className="content"><Screen /></main>
-      <PlayerBar onOpen={() => setNpOpen(true)} />
-      <Toast />
+    <>
+      <div className="app" inert={npOpen}>
+        <div className="titlebar">Nota</div>
+        <GlassSurface className="sidebar">
+          <nav aria-label="Main" className="side-nav">
+            {TABS.map(([id, label]) => <button key={id} className={`nav ${tab === id ? 'sel' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>)}
+          </nav>
+        </GlassSurface>
+        <main className="content"><Screen /></main>
+        <PlayerBar onOpen={() => setNpOpen(true)} />
+      </div>
       {npOpen && <NowPlaying onClose={() => setNpOpen(false)} />}
-    </div>
+      <Toast />
+    </>
   )
 }

@@ -7,6 +7,10 @@ export interface Track {
   album: string
   durationMs: number
   folder: string
+  /** Full directory path (local tracks) - used to tell apart folders that share a name. */
+  folderPath?: string
+  /** File modification time (ms), for "Recently added". */
+  addedMs?: number
   isOnline: boolean
   onlineId: string | null
   artworkUrl: string | null

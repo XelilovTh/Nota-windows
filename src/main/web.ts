@@ -32,18 +32,21 @@ export const isNewer = (a: string, b: string): boolean => {
   return false
 }
 
-/** Update check straight from GitHub Releases: no identifiers sent. Returns null when up to date or unreachable. */
-export async function checkUpdate(): Promise<{ version: string; url: string } | null> {
+export type UpdateResult = { status: 'available'; version: string; url: string } | { status: 'latest' } | { status: 'error' }
+
+/** Update check straight from GitHub Releases: no identifiers sent. "error" means we could not tell (offline etc.). */
+export async function checkUpdate(): Promise<UpdateResult> {
   try {
     const r = await fetch('https://api.github.com/repos/XelilovTh/Nota-windows/releases/latest', {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Nota-Windows' }, signal: AbortSignal.timeout(10_000)
     })
-    if (!r.ok) return null
+    if (r.status === 404) return { status: 'latest' } // no published release yet (or repo not public)
+    if (!r.ok) return { status: 'error' }
     const j: any = await r.json()
     const version = String(j.tag_name ?? '').replace(/^v/i, '')
     const url = String(j.html_url ?? '')
-    return version && url.startsWith(RELEASES) && isNewer(version, app.getVersion()) ? { version, url } : null
-  } catch { return null }
+    return version && url.startsWith(RELEASES) && isNewer(version, app.getVersion()) ? { status: 'available', version, url } : { status: 'latest' }
+  } catch { return { status: 'error' } }
 }
 
 /** Only our own pages and release downloads may be opened in the system browser. */

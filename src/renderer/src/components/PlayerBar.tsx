@@ -11,22 +11,22 @@ export function PlayerBar({ onOpen }: { onOpen: () => void }) {
   const pct = s.durationMs ? (s.positionMs / s.durationMs) * 100 : 0
   return (
     <GlassSurface elevated className="playerbar">
-      <div className="pb-track" style={{ cursor: t ? 'pointer' : undefined }} onClick={() => t && onOpen()}><Art track={t} size={52} />
+      <div className="pb-track" role={t ? 'button' : undefined} tabIndex={t ? 0 : undefined} aria-label={t ? 'Open player' : undefined} style={{ cursor: t ? 'pointer' : undefined }} onClick={() => t && onOpen()} onKeyDown={(e) => { if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen() } }}><Art track={t} size={52} />
         <div><div className="title">{t?.title ?? 'Nothing playing'}</div><div className="muted small">{t?.artist ?? ''}</div></div>
       </div>
       <div className="pb-center">
         <div className="controls">
-          <button className={s.shuffle ? 'on' : ''} onClick={() => { s.set({ shuffle: !s.shuffle }); void persist() }}><Icon name="shuffle" /></button>
-          <button onClick={prev}><Icon name="prev" size={22} /></button>
-          <button className="play" onClick={toggle}><Icon name={s.playing ? 'pause' : 'play'} size={24} /></button>
-          <button onClick={() => next()}><Icon name="next" size={22} /></button>
-          <button className={s.repeat !== 'off' ? 'on' : ''} onClick={() => { s.set({ repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' }); void persist() }}><Icon name={s.repeat === 'one' ? 'repeatOne' : 'repeat'} /></button>
+          <button className={s.shuffle ? 'on' : ''} aria-label="Shuffle" aria-pressed={s.shuffle} title="Shuffle" onClick={() => { s.set({ shuffle: !s.shuffle }); void persist() }}><Icon name="shuffle" /></button>
+          <button aria-label="Previous" title="Previous" onClick={prev}><Icon name="prev" size={22} /></button>
+          <button className="play" aria-label={s.playing ? 'Pause' : 'Play'} title={s.playing ? 'Pause' : 'Play'} onClick={toggle}><Icon name={s.playing ? 'pause' : 'play'} size={24} /></button>
+          <button aria-label="Next" title="Next" onClick={() => next()}><Icon name="next" size={22} /></button>
+          <button className={s.repeat !== 'off' ? 'on' : ''} aria-label={`Repeat: ${s.repeat}`} title={`Repeat: ${s.repeat}`} onClick={() => { s.set({ repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' }); void persist() }}><Icon name={s.repeat === 'one' ? 'repeatOne' : 'repeat'} /></button>
         </div>
         <div className="seek"><span className="tnum small muted">{fmt(s.positionMs)}</span>
-          <input type="range" min={0} max={1000} value={pct * 10} onChange={(e) => seek((+e.target.value / 1000) * s.durationMs)} style={{ ['--pct' as string]: `${pct}%` }} />
+          <input type="range" aria-label="Seek" min={0} max={1000} value={pct * 10} onChange={(e) => seek((+e.target.value / 1000) * s.durationMs)} style={{ ['--pct' as string]: `${pct}%` }} />
           <span className="tnum small muted">{fmt(s.durationMs)}</span></div>
       </div>
-      <div className="pb-vol"><Icon name="volume" size={18} /><input type="range" min={0} max={100} value={s.volume * 100} onChange={(e) => setVolume(+e.target.value / 100)} /></div>
+      <div className="pb-vol"><Icon name="volume" size={18} /><input type="range" aria-label="Volume" min={0} max={100} value={s.volume * 100} onChange={(e) => setVolume(+e.target.value / 100)} /></div>
     </GlassSurface>
   )
 }

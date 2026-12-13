@@ -21,6 +21,7 @@ interface State {
   repeat: Repeat
   volume: number
   scanning: boolean
+  scanCount: number
   /** Cumulative listening time per track id (drives Most Played). */
   stats: Record<number, number>
   recent: number[]
@@ -52,6 +53,7 @@ export const useStore = create<State>((set) => ({
   repeat: 'off',
   volume: 1,
   scanning: false,
+  scanCount: 0,
   stats: {},
   recent: [],
   resume: null,
@@ -150,4 +152,39 @@ export async function removeDownload(t: Track): Promise<void> {
   await window.nota.deleteFile(uri)
   const o = { ...st.offline }; delete o[t.id]
   st.set({ offline: o }); void persist()
+}
+
+/** Scans the given folders (default: the configured ones) and reports unreachable folders. Never leaves `scanning` stuck. */
+export async function rescan(folders?: string[]): Promise<void> {
+  const st = useStore.getState()
+  const list = folders ?? st.settings.folders
+  if (st.scanning) return
+  st.set({ scanning: true, scanCount: 0 })
+  try {
+    const [tracks, missing] = await Promise.all([window.nota.scan(list, st.settings.hideShortTracks), window.nota.missingFolders(list)])
+    useStore.getState().set({ tracks })
+    if (missing.length) notify(`${missing.length === 1 ? 'A music folder is' : missing.length + ' music folders are'} unavailable: ${missing[0]}`)
+  } catch {
+    notify('Scanning failed. Try again.')
+  } finally {
+    useStore.getState().set({ scanning: false })
+  }
+}
+
+export async function addFolders(): Promise<void> {
+  const picked = await window.nota.pickFolders()
+  if (!picked.length) return
+  const { settings, set } = useStore.getState()
+  const folders = [...new Set([...settings.folders, ...picked])]
+  set({ settings: { ...settings, folders } })
+  await persist()
+  await rescan(folders)
+}
+
+export async function removeFolder(path: string): Promise<void> {
+  const { settings, set } = useStore.getState()
+  const folders = settings.folders.filter((f) => f !== path)
+  set({ settings: { ...settings, folders } })
+  await persist()
+  await rescan(folders)
 }

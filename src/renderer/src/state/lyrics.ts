@@ -77,7 +77,10 @@ export async function fetchLyrics(t: Track): Promise<Lyrics | null> {
       const j = await getJson(`https://api.lyrics.ovh/v1/${encodeURIComponent(t.artist)}/${encodeURIComponent(t.title)}`)
       if (j?.lyrics) out = parseLrc(j.lyrics, 'lyrics.ovh')
     }
-  } catch { /* network error: do not cache a miss */ return null }
+  } catch (e) {
+    // An HTTP status (e.g. 404) is a real miss and may be cached; anything else means we could not reach the service.
+    if (!/^[0-9]+$/.test((e as Error).message)) throw new Error('NETWORK')
+  }
   saveLyrics(t.id, out)
   return out
 }

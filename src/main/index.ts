@@ -2,7 +2,7 @@ import { app, BrowserWindow, ipcMain, dialog, protocol, screen } from 'electron'
 import { join, extname } from 'path'
 import { createReadStream } from 'fs'
 import { Readable } from 'stream'
-import { readFile, writeFile, mkdir, stat, unlink, rename } from 'fs/promises'
+import { readFile, writeFile, mkdir, stat, unlink, rename, readdir } from 'fs/promises'
 import { writeFileSync, renameSync, readFileSync, mkdirSync } from 'fs'
 import { scanFolders } from './library'
 import { translateLines, TARGET_LANGUAGES } from './translate'
@@ -193,9 +193,15 @@ app.whenReady().then(() => {
     const r = await dialog.showOpenDialog({ properties: ['openDirectory', 'multiSelections'] })
     return r.canceled ? [] : r.filePaths
   })
-  ipcMain.handle('library:scan', (_e, folders: string[], hideShort: boolean) =>
-    scanFolders(folders, join(app.getPath('userData'), 'covers'), hideShort)
+  ipcMain.handle('library:scan', (e, folders: string[], hideShort: boolean) =>
+    scanFolders(folders, join(app.getPath('userData'), 'covers'), hideShort, (n) => e.sender.send('library:progress', n))
   )
+  // Folders that no longer exist or can't be read (unplugged drive, deleted, renamed).
+  ipcMain.handle('library:missing', async (_e, folders: string[]) => {
+    const out: string[] = []
+    for (const f of folders) { try { await readdir(f) } catch { out.push(f) } }
+    return out
+  })
   ipcMain.handle('file:read', (_e, p: string) => readFile(p, 'utf8').catch(() => null))
   ipcMain.handle('app:version', () => app.getVersion())
 
