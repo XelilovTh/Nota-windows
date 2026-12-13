@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from 'react'
-import { useStore, current, toggleFavorite, remember, persist } from '../state/store'
-import { toggle, next, prev, seek, jumpTo, setVolume, removeFromQueue, clearUpcoming, toggleMute } from '../state/player'
+import { useStore, current, toggleFavorite, remember, persist, openAlbum, openArtist, freePlaylistName } from '../state/store'
+import { toggle, next, prev, seek, jumpTo, setVolume, removeFromQueue, clearUpcoming, toggleMute, moveInQueue, saveQueueAsPlaylist } from '../state/player'
 import { useSleep } from '../state/sleep'
 import { Art } from './Art'
 import { GlassDialog } from './Glass'
@@ -20,7 +20,11 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
   const sleep = useSleep()
   const [panel, setPanel] = useState<'lyrics' | 'queue'>('lyrics')
   const [sleepOpen, setSleepOpen] = useState(false)
+  const [saveOpen, setSaveOpen] = useState(false)
+  const [saveName, setSaveName] = useState('')
   const [, tick] = useState(0)
+  const [drag, setDrag] = useState<number | null>(null)
+  const [dropAt, setDropAt] = useState<number | null>(null)
   const art = useRef<HTMLDivElement>(null)
   const morph = canMorph()
   // The cover leans toward the pointer (a little parallax, resets when it leaves).
@@ -50,7 +54,17 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
       <button className="np-close" onClick={onClose} title="Close (Esc)" aria-label="Close player"><Icon name="down" size={24} /></button>
       <div className="np-left" onPointerMove={tilt} onPointerLeave={untilt}>
         <div ref={art} className={`np-art ${s.playing ? '' : 'paused'}`}><Art track={t} size={350} vt="np-art" /></div>
-        <div className="np-title title">{t.title}</div><div className="muted">{s.buffering ? 'Loading…' : t.artist}</div>
+        <div className="np-title title">{t.title}</div>
+        <div className="muted">
+          {s.buffering ? 'Loading…' : !t.isOnline ? (
+            <>
+              <span className="link" title={`Open artist ${t.artist}`} onClick={() => { openArtist(t.artist); onClose() }}>{t.artist}</span>
+              {t.album && <> · <span className="link" title={`Open album ${t.album}`} onClick={() => { openAlbum(t); onClose() }}>{t.album}</span></>}
+            </>
+          ) : (
+            <>{t.artist}{t.album ? ` · ${t.album}` : ''}</>
+          )}
+        </div>
         <Visualizer bars={34} className="viz-big" />
         <div className="seek"><span className="tnum small muted">{fmt(s.positionMs)}</span>
           <Range label="Seek" min={0} max={1000} value={pct * 10} onChange={(v) => seek((v / 1000) * s.durationMs)} />
@@ -71,15 +85,41 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
       <div className="np-right">
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
           <Segmented value={panel} onChange={setPanel} options={[['lyrics', 'Lyrics'], ['queue', 'Up next']]} />
-          {panel === 'queue' && s.queue.length > 1 && <button className="btn-ghost queue-clear" onClick={clearUpcoming}>Clear queue</button>}
+          {panel === 'queue' && s.queue.length > 0 && <div className="queue-actions">
+            <button className="btn-ghost" title="Save the queue as a playlist" onClick={() => { setSaveName(freePlaylistName('Queue')); setSaveOpen(true) }}><Icon name="save" size={16} />Save</button>
+            {s.queue.length > 1 && <button className="btn-ghost" onClick={clearUpcoming}>Clear queue</button>}</div>}
         </div>
         {panel === 'lyrics' ? <LyricsPanel track={t} /> : (
-          <div className="ly-body queue">{s.queue.map((q, i) => (
-            <div key={`${q.id}-${i}`} className={`row ${i === s.index ? 'active' : ''} ${i < s.index ? 'played' : ''}`} style={{ ['--i' as string]: i }} onClick={() => jumpTo(i)}>
-              <Art track={q} size={40} /><div className="grow"><div className="title">{q.title}</div><div className="muted small">{q.artist}</div></div>
+          <div className={`ly-body queue ${drag != null ? 'dragging' : ''}`}>{s.queue.map((q, i) => (
+            <div key={`${q.id}-${i}`} className={`row ${i === s.index ? 'active' : ''} ${i < s.index ? 'played' : ''} ${drag === i ? 'drag-src' : ''} ${drag != null && dropAt === i ? 'drop-before' : ''} ${drag != null && dropAt === s.queue.length && i === s.queue.length - 1 ? 'drop-after' : ''}`}
+              style={{ ['--i' as string]: i }} onClick={() => jumpTo(i)} draggable={s.queue.length > 1}
+              onDragStart={(e) => { setDrag(i); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/x-nota-row', String(i)) }}
+              onDragOver={(e) => { if (drag == null) return; e.preventDefault(); const r = e.currentTarget.getBoundingClientRect(); const at = e.clientY > r.top + r.height / 2 ? i + 1 : i; if (at !== dropAt) setDropAt(at) }}
+              onDrop={(e) => { e.preventDefault(); if (drag != null && dropAt != null) { const to = dropAt > drag ? dropAt - 1 : dropAt; if (to !== drag) moveInQueue(drag, to) } setDrag(null); setDropAt(null) }}
+              onDragEnd={() => { setDrag(null); setDropAt(null) }}>
+              {s.queue.length > 1 && <span className="grip" title="Drag to reorder" aria-hidden><Icon name="drag" size={16} /></span>}
+              <Art track={q} size={40} /><div className="grow"><div className="title">{q.title}</div><div className="muted small">
+                {!q.isOnline ? (
+                  <>
+                    <span className="link" title={`Open artist ${q.artist}`} onClick={(e) => { e.stopPropagation(); openArtist(q.artist); onClose() }}>{q.artist}</span>
+                    {q.album && <> · <span className="link" title={`Open album ${q.album}`} onClick={(e) => { e.stopPropagation(); openAlbum(q); onClose() }}>{q.album}</span></>}
+                  </>
+                ) : q.artist}
+              </div></div>
               {i !== s.index && <button className="icon" aria-label={`Remove ${q.title} from queue`} title="Remove from queue" onClick={(e) => { e.stopPropagation(); removeFromQueue(i) }}><Icon name="close" size={18} /></button>}
             </div>))}</div>)}
       </div>
+      {saveOpen && <GlassDialog onClose={() => setSaveOpen(false)}>
+        <button className="icon dialog-x" aria-label="Close" onClick={() => setSaveOpen(false)}><Icon name="close" size={18} /></button>
+        <h2>Save queue as playlist</h2>
+        <input className="field" aria-label="Playlist name" placeholder="Playlist name" autoFocus maxLength={60} value={saveName}
+          onChange={(e) => setSaveName(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter' && saveName.trim()) { if (saveQueueAsPlaylist(saveName.trim())) setSaveOpen(false) } }} />
+        <div className="row-form">
+          <button className="btn" disabled={!saveName.trim()} onClick={() => { if (saveQueueAsPlaylist(saveName.trim())) setSaveOpen(false) }}>Save</button>
+          <button className="btn-ghost" onClick={() => setSaveOpen(false)}>Cancel</button>
+        </div>
+      </GlassDialog>}
       {sleepOpen && <GlassDialog onClose={() => setSleepOpen(false)}>
         <button className="icon dialog-x" aria-label="Close" onClick={() => setSleepOpen(false)}><Icon name="close" size={18} /></button>
         <h2>Sleep timer</h2>

@@ -29,9 +29,9 @@ export function Setting({ title, desc, children }: { title: string; desc?: strin
 }
 
 /* ---------- Range (fills the track with the accent up to the value) ---------- */
-export function Range({ value, min = 0, max = 100, step = 1, onChange, label, style }: { value: number; min?: number; max?: number; step?: number; onChange: (v: number) => void; label: string; style?: CSSProperties }) {
+export function Range({ value, min = 0, max = 100, step = 1, onChange, label, style, className }: { value: number; min?: number; max?: number; step?: number; onChange: (v: number) => void; label: string; style?: CSSProperties; className?: string }) {
   const pct = max > min ? ((value - min) / (max - min)) * 100 : 0
-  return <input type="range" aria-label={label} min={min} max={max} step={step} value={value} style={{ ...style, ['--pct' as string]: `${pct}%` }} onChange={(e) => onChange(+e.target.value)} />
+  return <input type="range" className={className} aria-label={label} min={min} max={max} step={step} value={value} style={{ ...style, ['--pct' as string]: `${pct}%` }} onChange={(e) => onChange(+e.target.value)} />
 }
 
 /* ---------- Segmented tabs with a sliding pill ---------- */

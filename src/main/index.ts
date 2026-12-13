@@ -3,12 +3,15 @@ import { app, BrowserWindow, ipcMain, dialog, protocol, screen, shell, Tray, Men
 import { join, extname } from 'path'
 import { readFile, writeFile, mkdir, stat, unlink, rename, readdir } from 'fs/promises'
 import { writeFileSync, renameSync, readFileSync, mkdirSync } from 'fs'
-import { scanFolders } from './library'
+import { scanLibrary, cachedTracks, watchFolders, classifyPaths } from './library'
+import { readM3u, writeM3u } from './m3u'
+import type { M3uItem } from '../shared/types'
 import { serveFile } from './files'
 import { translateLines, TARGET_LANGUAGES } from './translate'
 import { artColors } from './colors'
 import { sendFeedback, checkUpdate, openExternalSafe, PRIVACY_URL, type FeedbackCategory } from './web'
 import { keyStatus, setKey, transcribeGemini, transcribeGroq, type Provider } from './ai'
+import { onlineTrackId, onlineUri } from './online'
 import { cancelResolves, searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, warmup, topCharts, setCacheLimitMb, cacheStats, clearCache } from './online'
 
 protocol.registerSchemesAsPrivileged([
@@ -277,9 +280,43 @@ app.whenReady().then(() => {
     const r = await dialog.showOpenDialog({ properties: ['openDirectory', 'multiSelections'] })
     return r.canceled ? [] : r.filePaths
   })
-  ipcMain.handle('library:scan', (e, folders: string[], hideShort: boolean) =>
-    scanFolders(folders, join(app.getPath('userData'), 'covers'), hideShort, (n) => e.sender.send('library:progress', n))
+  const libCache = (): string => join(app.getPath('userData'), 'library.json')
+  ipcMain.handle('library:scan', (e, folders: string[], files: string[], hideShort: boolean) =>
+    scanLibrary(folders, files ?? [], join(app.getPath('userData'), 'covers'), libCache(), hideShort, (n) => { if (!e.sender.isDestroyed()) e.sender.send('library:progress', n) })
   )
+  ipcMain.handle('library:cached', (_e, folders: string[], files: string[], hideShort: boolean) => cachedTracks(folders, files ?? [], libCache(), hideShort))
+  // Watch folders: the renderer rescans (incrementally) a moment after files appear, change or disappear.
+  ipcMain.on('library:watch', (e, folders: string[]) => watchFolders(Array.isArray(folders) ? folders : [], () => { if (!e.sender.isDestroyed()) e.sender.send('library:changed') }))
+  ipcMain.handle('paths:classify', (_e, paths: string[]) => classifyPaths(Array.isArray(paths) ? paths.filter((p) => typeof p === 'string') : []))
+  // Playlists as .m3u8 files (import / export).
+  ipcMain.handle('playlist:export', async (_e, name: string, items: M3uItem[]) => {
+    const r = await dialog.showSaveDialog(win!, {
+      defaultPath: join(app.getPath('music'), `${String(name).replace(/[<>:"/\\|?*]/g, '_') || 'Playlist'}.m3u8`),
+      filters: [{ name: 'Playlist', extensions: ['m3u8', 'm3u'] }]
+    })
+    if (r.canceled || !r.filePath) return null
+    await writeM3u(r.filePath, items)
+    return r.filePath
+  })
+  // Online track from a playlist file entry (YouTube id or Nota chart id "q:artist - title").
+  ipcMain.handle('online:track', (_e, oid: string, title: string, artist: string, durationMs: number) => {
+    const id = String(oid)
+    const yt = /^[\w-]{11}$/.test(id)
+    return {
+      id: onlineTrackId(id), uri: onlineUri(id), title: String(title || id.replace(/^q:/, '')), artist: String(artist || 'Unknown artist'),
+      album: 'Online', durationMs: Math.max(0, +durationMs || 0), folder: 'Online', isOnline: true, onlineId: id,
+      artworkUrl: yt ? `https://i.ytimg.com/vi/${id}/hqdefault.jpg` : null
+    }
+  })
+  ipcMain.handle('playlist:import', async (_e, path?: string) => {
+    let file = typeof path === 'string' && /[.]m3u8?$/i.test(path) ? path : null
+    if (!file) {
+      const r = await dialog.showOpenDialog(win!, { properties: ['openFile'], filters: [{ name: 'Playlist', extensions: ['m3u8', 'm3u'] }] })
+      if (r.canceled || !r.filePaths[0]) return null
+      file = r.filePaths[0]
+    }
+    return readM3u(file)
+  })
   // Folders that no longer exist or can't be read (unplugged drive, deleted, renamed).
   ipcMain.handle('library:missing', async (_e, folders: string[]) => {
     const out: string[] = []

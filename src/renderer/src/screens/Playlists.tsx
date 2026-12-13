@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useMemo, useState } from 'react'
 import type { Track } from '@shared/types'
-import { useStore, persist, useAllTracks, shuffled, notify } from '../state/store'
+import { useStore, persist, useAllTracks, shuffled, notify, reorderPlaylist, exportPlaylist, importPlaylist } from '../state/store'
 import { playQueue } from '../state/player'
 import { TrackList } from '../components/TrackList'
 import { GlassDialog } from '../components/Glass'
@@ -51,7 +51,8 @@ export function Playlists() {
         {playlists.map((pl, n) => { const ts = pick(pl.trackIds); return <Card key={pl.id} index={n + 3} cover={<Mosaic tracks={ts} name={pl.name} />} title={pl.name} subtitle={ts.length === 1 ? '1 track' : `${ts.length} tracks`} onOpen={() => setSel(pl.id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} /> })}
       </div>
       <h2>New playlist</h2>
-      <div className="row-form"><input className="field" style={{ marginBottom: 0 }} placeholder="Playlist name" aria-label="Playlist name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn" disabled={!name.trim()} onClick={create}>Create</button></div></>)
+      <div className="row-form"><input className="field" style={{ marginBottom: 0 }} placeholder="Playlist name" aria-label="Playlist name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn" disabled={!name.trim()} onClick={create}>Create</button>
+        <button className="btn-ghost" onClick={async () => { const id = await importPlaylist(); if (id) setSel(id) }}><Icon name="upload" size={16} />Import .m3u</button></div></>)
   }
 
   const custom = playlists.find((p) => p.id === sel)
@@ -76,13 +77,19 @@ export function Playlists() {
         <div className="row-form wrap">
           {list.length > 0 && <button className="btn" onClick={() => playQueue(list, 0)}><Icon name="play" size={16} /> Play</button>}
           {list.length > 0 && <button className="btn-ghost" onClick={() => playQueue(shuffled(list), 0)}><Icon name="shuffle" size={16} /> Shuffle</button>}
+          {list.length > 0 && <button className="btn-ghost" title="Save as .m3u8 (works in other players too)" onClick={() => void exportPlaylist(title, list)}><Icon name="download" size={16} /> Export</button>}
           {custom && <><button className="btn-ghost" onClick={() => setRename(custom.name)}>Rename</button><button className="btn-ghost danger" onClick={() => setConfirmDel(true)}>Delete</button></>}
         </div>
       </div>
     </div>
     {!list.length && <EmptyState icon="playlist" title={custom ? 'This playlist is empty' : 'Nothing here yet'} hint={custom ? 'Add songs from any list with the ⋯ menu, or start with the charts.' : sel === 'fav' ? 'Tap the heart on a song to keep it here.' : 'Play some music and it will appear here.'}
       action={<button className="btn" onClick={() => useStore.getState().set({ tab: 'charts' })}>Browse charts</button>} />}
-    {list.length > 0 && <TrackList tracks={list} onRemove={custom ? removeFrom : undefined} />}
+    {custom && list.length > 1 && <p className="muted small">Drag songs by the handle to change the order.</p>}
+    {list.length > 0 && <TrackList tracks={list} onRemove={custom ? removeFrom : undefined} onReorder={custom && list.length > 1 ? (from, to) => {
+      // `list` skips ids whose songs are gone; map positions back to the stored id list.
+      const ids = custom.trackIds
+      reorderPlaylist(custom.id, ids.indexOf(list[from].id), ids.indexOf(list[to].id))
+    } : undefined} />}
     {rename !== null && custom && <GlassDialog onClose={() => setRename(null)}>
       <h2>Rename playlist</h2><input className="field" aria-label="Playlist name" autoFocus maxLength={60} value={rename} onChange={(e) => setRename(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') doRename() }} />
       <div className="row-form"><button className="btn" onClick={doRename}>Save</button><button className="btn-ghost" onClick={() => setRename(null)}>Cancel</button></div></GlassDialog>}

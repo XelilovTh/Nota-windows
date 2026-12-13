@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useState } from 'react'
 import type { Track } from '@shared/types'
-import { useStore, addToPlaylist, remember, downloadOffline, removeDownload, createPlaylist, editTrack, deleteTrack, notify } from '../state/store'
+import { useStore, addToPlaylist, remember, downloadOffline, removeDownload, createPlaylist, editTrack, deleteTrack, notify, openAlbum, openArtist } from '../state/store'
 import { addToQueue, playQueue } from '../state/player'
 import { Popover } from './ui'
 import { GlassDialog } from './Glass'
@@ -54,6 +54,8 @@ export function TrackMenu({ track, anchor, onClose }: { track: Track; anchor: DO
             ? <button onClick={() => { void removeDownload(track); onClose() }}><Icon name="trash" size={18} />Remove download</button>
             : <button onClick={() => { void downloadOffline(track); onClose() }}><Icon name="download" size={18} />Download for offline</button>)}
           {local && <hr />}
+          {local && <button onClick={() => { openArtist(track.artist); onClose() }}><Icon name="person" size={18} />Go to artist</button>}
+          {local && <button onClick={() => { openAlbum(track); onClose() }}><Icon name="album" size={18} />Go to album</button>}
           {local && <button onClick={() => window.nota.revealFile(track.path!)}><Icon name="folder" size={18} />Show in folder</button>}
           {local && <button onClick={() => setDialog('edit')}><Icon name="edit" size={18} />Edit info</button>}
           {local && <button className="danger-item" onClick={() => setDialog('delete')}><Icon name="trash" size={18} />Delete from device</button>}

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useEffect } from 'react'
-import { useStore, current, allTracks, snapshot, rescan, checkForUpdate } from './state/store'
+import { useEffect, useState } from 'react'
+import { useStore, current, allTracks, snapshot, rescan, checkForUpdate, DEFAULT_SETTINGS, loadCachedLibrary, type Settings as SettingsT } from './state/store'
+import { handleDrop } from './state/drop'
 import { Toast } from './components/Toast'
 import { initMediaKeys, restore, toggle, next, prev, applyVolume, seekBy, volumeBy, toggleMute } from './state/player'
 import { PlayerBar } from './components/PlayerBar'
@@ -43,8 +44,9 @@ export function App() {
   useEffect(() => {
     void (async () => {
       const d = (await window.nota.storeGet()) as Partial<ReturnType<typeof useStore.getState>>
-      const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], offlineLocation: 'app' as const, updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, trayOnClose: false, accent: 'auto', ...(d.settings ?? {}) }
-      useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], online: d.online ?? {}, overrides: d.overrides ?? {}, offline: d.offline ?? {}, stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1 })
+      const saved = (d.settings ?? {}) as Partial<SettingsT>
+      const settings: SettingsT = { ...DEFAULT_SETTINGS, ...saved, eq: { ...DEFAULT_SETTINGS.eq, ...(saved.eq ?? {}) } }
+      useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], online: d.online ?? {}, overrides: d.overrides ?? {}, offline: d.offline ?? {}, stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1, gains: d.gains ?? {} })
       applyVolume()
       window.nota.onScanProgress((n) => useStore.getState().set({ scanCount: n }))
       initMediaKeys()
@@ -55,8 +57,16 @@ export function App() {
         else if (c === 'mini-off') useStore.getState().set({ mini: false })
       })
       window.nota.onDownloadProgress((id, pct) => { const s = useStore.getState(); if (id in s.downloads) s.set({ downloads: { ...s.downloads, [id]: pct } }) }) // ignore late events after a download finished
-      if (settings.folders.length) await rescan(settings.folders)
-      restore(allTracks(useStore.getState()))
+      window.nota.onLibraryChanged(() => void rescan(undefined, true))
+      // Instant start from the library cache; the folders are then re-checked in the background (only changes are read).
+      await loadCachedLibrary()
+      if (useStore.getState().tracks.length) {
+        restore(allTracks(useStore.getState()))
+        void rescan(undefined, true)
+      } else {
+        if (settings.folders.length || settings.files.length) await rescan(settings.folders)
+        restore(allTracks(useStore.getState()))
+      }
       if (settings.updateCheck) {
         void checkForUpdate()
         // long-running sessions (music apps stay open for days) re-check every 6 hours
@@ -143,6 +153,24 @@ export function App() {
     return () => { document.removeEventListener('pointermove', move); cancelAnimationFrame(raf) }
   }, [])
 
+  // Drag & drop: music folders, audio files and .m3u playlists from Explorer.
+  const [dropping, setDropping] = useState(false)
+  useEffect(() => {
+    let depth = 0
+    const files = (e: DragEvent): boolean => !!e.dataTransfer?.types.includes('Files')
+    const enter = (e: DragEvent): void => { if (!files(e)) return; e.preventDefault(); depth++; setDropping(true) }
+    const over = (e: DragEvent): void => { if (!files(e)) return; e.preventDefault(); e.dataTransfer!.dropEffect = 'copy' }
+    const leave = (e: DragEvent): void => { if (!files(e)) return; depth = Math.max(0, depth - 1); if (!depth) setDropping(false) }
+    const drop = (e: DragEvent): void => {
+      if (!files(e)) return
+      e.preventDefault(); depth = 0; setDropping(false)
+      void handleDrop(window.nota.pathsForFiles([...(e.dataTransfer?.files ?? [])]))
+    }
+    window.addEventListener('dragenter', enter); window.addEventListener('dragover', over)
+    window.addEventListener('dragleave', leave); window.addEventListener('drop', drop)
+    return () => { window.removeEventListener('dragenter', enter); window.removeEventListener('dragover', over); window.removeEventListener('dragleave', leave); window.removeEventListener('drop', drop) }
+  }, [])
+
   const mini = useStore((s) => s.mini)
   const title = useStore((s) => current(s)?.title ?? '')
   const artist = useStore((s) => current(s)?.artist ?? '')
@@ -176,6 +204,7 @@ export function App() {
         <PlayerBar onOpen={openPlayer} />
       </div>
       {np !== 'closed' && <NowPlaying closing={np === 'closing'} onClose={closePlayer} onClosed={() => useStore.getState().set({ np: 'closed' })} />}
+      {dropping && <div className="dropzone" aria-hidden><div className="dropzone-card glass glass-elevated"><Icon name="download" size={34} /><b>Drop to add music</b><span className="muted small">Folders join your library · songs play right away · .m3u files become playlists</span></div></div>}
       <Toast />
       <Shortcuts />
     </>

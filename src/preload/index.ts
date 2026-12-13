@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { contextBridge, ipcRenderer } from 'electron'
-import type { Track } from '../shared/types'
+import { contextBridge, ipcRenderer, webUtils } from 'electron'
+import type { Track, M3uItem } from '../shared/types'
 
 const api = {
   storeGet: (): Promise<Record<string, unknown>> => ipcRenderer.invoke('store:get'),
@@ -8,7 +8,16 @@ const api = {
   setThemeLight: (light: boolean): void => ipcRenderer.send('theme:light', light),
   storeSet: (d: Record<string, unknown>): Promise<void> => ipcRenderer.invoke('store:set', d),
   pickFolders: (): Promise<string[]> => ipcRenderer.invoke('library:pick'),
-  scan: (folders: string[], hideShort: boolean): Promise<Track[]> => ipcRenderer.invoke('library:scan', folders, hideShort),
+  scan: (folders: string[], files: string[], hideShort: boolean): Promise<Track[]> => ipcRenderer.invoke('library:scan', folders, files, hideShort),
+  cachedTracks: (folders: string[], files: string[], hideShort: boolean): Promise<Track[]> => ipcRenderer.invoke('library:cached', folders, files, hideShort),
+  watchFolders: (folders: string[]): void => ipcRenderer.send('library:watch', folders),
+  onLibraryChanged: (cb: () => void): void => { ipcRenderer.on('library:changed', () => cb()) },
+  /** Real file-system paths of dropped files (File.path no longer exists in Electron). */
+  pathsForFiles: (files: File[]): string[] => files.map((f) => { try { return webUtils.getPathForFile(f) } catch { return '' } }).filter(Boolean),
+  classifyPaths: (paths: string[]): Promise<{ dirs: string[]; audio: string[]; playlists: string[] }> => ipcRenderer.invoke('paths:classify', paths),
+  onlineTrack: (onlineId: string, title: string, artist: string, durationMs: number): Promise<Track> => ipcRenderer.invoke('online:track', onlineId, title, artist, durationMs),
+  exportPlaylist: (name: string, items: M3uItem[]): Promise<string | null> => ipcRenderer.invoke('playlist:export', name, items),
+  importPlaylist: (path?: string): Promise<{ name: string; items: M3uItem[]; missing: number } | null> => ipcRenderer.invoke('playlist:import', path),
   missingFolders: (folders: string[]): Promise<string[]> => ipcRenderer.invoke('library:missing', folders),
   onScanProgress: (cb: (n: number) => void): void => { ipcRenderer.on('library:progress', (_e, n) => cb(n)) },
   readFile: (p: string): Promise<string | null> => ipcRenderer.invoke('file:read', p),

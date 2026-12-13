@@ -221,7 +221,7 @@ input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.3); margin-to
 .np-left .seek { max-width: 440px; }
 .np-vol { display: flex; align-items: center; gap: 8px; margin-left: 12px; } .np-vol input { width: 120px; }
 .np-right { display: flex; flex-direction: column; overflow: hidden; min-height: 0; animation: panelIn .7s .12s var(--ease-out) backwards; }
-.queue-clear { margin-left: auto; }
+.queue-actions { margin-left: auto; display: flex; gap: 6px; }
 .np .viz-big { width: min(440px, 100%); height: 46px; opacity: .85; margin-top: 4px; }
 
 /* lyrics float directly over the artwork glow; the top and bottom melt away */
@@ -331,3 +331,36 @@ input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.3); margin-to
 .update-banner { display: flex; align-items: center; gap: 14px; padding: 12px 16px; margin: 0 0 16px; border-radius: var(--radius); background: linear-gradient(100deg, color-mix(in srgb, var(--accent) 24%, var(--fill)), var(--fill)); animation: rowIn .5s var(--ease-out) both; }
 .update-banner > svg { color: var(--accent); }
 @media (max-width: 1000px) { .dot-badge { position: absolute; top: 10px; right: 14px; } }
+
+/* ---------- v0.2: big lists, drag sorting, album/artist pages, drop zone, equalizer ---------- */
+.list.virt .row { animation: none; }
+.link { cursor: pointer; border-radius: 4px; transition: color .2s; }
+.link:hover { color: var(--on-surface); text-decoration: underline; text-underline-offset: 2px; }
+.lib-count { margin: -6px 0 8px; }
+.grip { display: grid; place-items: center; width: 18px; margin-right: -6px; color: var(--on-surface-variant); opacity: .35; cursor: grab; transition: opacity .2s; flex: none; }
+.row:hover .grip { opacity: .9; }
+.row[draggable=true] { cursor: default; }
+.dragging .row { transition: none; }
+.dragging .row:hover::after { opacity: 0; }
+.row.drag-src { opacity: .35; }
+.row.drop-before::before, .row.drop-after::before { content: ''; position: absolute; left: 10px; right: 10px; height: 3px; border-radius: 3px; background: var(--accent); box-shadow: 0 0 12px var(--accent); pointer-events: none; z-index: 4; }
+.row.drop-before::before { top: -2px; } .row.drop-after::before { bottom: -2px; }
+.card.round .cover, .detail .cover.round { border-radius: 50%; }
+.card.round .meta { text-align: center; }
+
+.dropzone { position: fixed; inset: 0; z-index: 90; display: grid; place-items: center; background: color-mix(in srgb, var(--bg) 55%, transparent); backdrop-filter: blur(6px); animation: fadeIn .2s ease both; pointer-events: none; }
+.dropzone::before { content: ''; position: absolute; inset: 16px; border: 2px dashed color-mix(in srgb, var(--accent) 70%, transparent); border-radius: var(--radius-lg); }
+.dropzone-card { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 30px 40px; border-radius: var(--radius-lg); text-align: center; max-width: 420px; animation: popIn .35s var(--spring) both; }
+.dropzone-card > svg { color: var(--accent); }
+.dropzone-card b { font-size: 18px; }
+
+.eq-panel { display: flex; align-items: flex-end; gap: 6px; padding: 16px 0 18px; max-width: 680px; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
+.eq-band { display: flex; flex-direction: column; align-items: center; gap: 8px; width: 46px; }
+.eq-band .tnum { min-height: 16px; color: var(--on-surface-variant); }
+input[type=range].vertical { writing-mode: vertical-lr; direction: rtl; width: 20px; height: 130px; }
+input[type=range].vertical::-webkit-slider-runnable-track { width: 5px; height: 100%; background: linear-gradient(0deg, var(--accent) var(--pct), var(--track) var(--pct)); }
+input[type=range].vertical::-webkit-slider-thumb { margin-top: 0; margin-left: -4.5px; }
+input[type=range].vertical:hover::-webkit-slider-runnable-track { width: 7px; height: 100%; }
+input[type=range].vertical:hover::-webkit-slider-thumb { margin-top: 0; margin-left: -3.5px; }
+.eq-reset { margin-left: 10px; align-self: center; }
+.card.round .fab { right: 14%; bottom: 14%; }

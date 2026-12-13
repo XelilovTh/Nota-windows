@@ -3,9 +3,9 @@ import type { ReactNode } from 'react'
 import { Icon } from './Icon'
 
 /** A borderless cover card: the cover lifts on hover and reveals a play button. */
-export function Card({ cover, title, subtitle, onOpen, onPlay, index = 0 }: { cover: ReactNode; title: string; subtitle?: string; onOpen: () => void; onPlay?: () => void; index?: number }) {
+export function Card({ cover, title, subtitle, onOpen, onPlay, index = 0, round }: { cover: ReactNode; title: string; subtitle?: string; onOpen: () => void; onPlay?: () => void; index?: number; round?: boolean }) {
   return (
-    <div className="card" role="button" tabIndex={0} style={{ ['--i' as string]: index }} onClick={onOpen}
+    <div className={`card ${round ? 'round' : ''}`} role="button" tabIndex={0} style={{ ['--i' as string]: index }} onClick={onOpen}
       onKeyDown={(e) => { if (e.key === 'Enter') onOpen() }}>
       <div className="cover">
         {cover}

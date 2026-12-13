@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useStore, current, persist, remember, notify } from './store'
+import { useStore, current, persist, remember, notify, moveItem, createPlaylist, freePlaylistName } from './store'
 import type { Track } from '@shared/types'
 
 /*
@@ -19,20 +19,156 @@ const other = (): HTMLAudioElement => (active === A ? B : A)
 const st = () => useStore.getState()
 const master = (): number => st().volume
 
-/* ---------- Web Audio graph (spectrum only; playback itself is unchanged) ---------- */
+/* ---------- Web Audio graph ----------
+ * element A ─ gain (normalization) ─┐
+ * element B ─ gain (normalization) ─┴─ 10-band EQ ─ preamp ─ limiter ─ analyser ─ speakers
+ * Volume and crossfade stay on the elements themselves.
+ */
+export const EQ_BANDS = [31, 62, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+export const EQ_PRESETS: Record<string, { name: string; gains: number[] }> = {
+  flat: { name: 'Flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] },
+  bass: { name: 'Bass boost', gains: [6, 5, 4, 2, 0, 0, 0, 0, 0, 0] },
+  treble: { name: 'Treble boost', gains: [0, 0, 0, 0, 0, 1, 2, 4, 5, 6] },
+  vocal: { name: 'Vocal', gains: [-2, -2, -1, 1, 3, 4, 3, 1, 0, -1] },
+  rock: { name: 'Rock', gains: [5, 4, 2, -1, -2, -1, 2, 3, 4, 4] },
+  pop: { name: 'Pop', gains: [-1, 1, 3, 4, 3, 0, -1, -1, 1, 2] },
+  electronic: { name: 'Electronic', gains: [5, 4, 1, 0, -2, 1, 0, 2, 4, 5] },
+  acoustic: { name: 'Acoustic', gains: [3, 3, 2, 1, 1, 1, 2, 3, 2, 1] },
+  night: { name: 'Late night', gains: [-3, -2, 0, 1, 2, 2, 1, 0, -2, -3] }
+}
 let ctx: AudioContext | null = null
 let analyser: AnalyserNode | null = null
+let filters: BiquadFilterNode[] = []
+let preamp: GainNode | null = null
+let limiter: DynamicsCompressorNode | null = null
+let qaOut: GainNode | null = null
+const normGain = new Map<HTMLAudioElement, GainNode>()
 function ensureGraph(): void {
   if (ctx) { if (ctx.state === 'suspended') void ctx.resume(); return }
   try {
     ctx = new AudioContext()
     analyser = ctx.createAnalyser(); analyser.fftSize = 256; analyser.smoothingTimeConstant = 0.82
-    for (const el of [A, B]) ctx.createMediaElementSource(el).connect(analyser)
-    analyser.connect(ctx.destination)
+    filters = EQ_BANDS.map((f, i) => {
+      const b = ctx!.createBiquadFilter()
+      b.type = i === 0 ? 'lowshelf' : i === EQ_BANDS.length - 1 ? 'highshelf' : 'peaking'
+      b.frequency.value = f; b.Q.value = 1.1; b.gain.value = 0
+      return b
+    })
+    for (let i = 0; i < filters.length - 1; i++) filters[i].connect(filters[i + 1])
+    preamp = ctx.createGain()
+    limiter = ctx.createDynamicsCompressor()
+    qaOut = ctx.createGain()
+    filters[filters.length - 1].connect(preamp).connect(limiter).connect(analyser).connect(qaOut).connect(ctx.destination)
+    for (const el of [A, B]) {
+      const g = ctx.createGain()
+      ctx.createMediaElementSource(el).connect(g).connect(filters[0])
+      normGain.set(el, g)
+    }
+    applyEq()
+    setElementGain(active, current(st()))
   } catch { ctx = null; analyser = null }
 }
 export const getAnalyser = (): AnalyserNode | null => analyser
 ;(window as unknown as { __notaAnalyser: () => AnalyserNode | null }).__notaAnalyser = () => analyser
+
+/** Applies the EQ settings (and switches the peak limiter on only when something can push the level up). */
+export function applyEq(): void {
+  if (!ctx || !preamp || !limiter) return
+  const { eq, normalize } = st().settings
+  const gains = eq.on ? eq.gains : EQ_BANDS.map(() => 0)
+  const now = ctx.currentTime
+  filters.forEach((f, i) => f.gain.setTargetAtTime(gains[i] ?? 0, now, 0.05))
+  // Boosted bands would clip: pull the whole signal down by part of the largest boost.
+  const boost = Math.max(0, ...gains)
+  preamp.gain.setTargetAtTime(Math.pow(10, (-boost * 0.6) / 20), now, 0.05)
+  const limit = eq.on || normalize
+  limiter.threshold.value = limit ? -1.5 : 0
+  limiter.knee.value = 0
+  limiter.ratio.value = limit ? 20 : 1
+  limiter.attack.value = 0.002
+  limiter.release.value = 0.2
+}
+// QA harness only: route output to no device so automated runs stay silent.
+;(window as unknown as { __notaSilence: () => void }).__notaSilence = () => { ensureGraph(); if (qaOut) qaOut.gain.value = 0 }
+;(window as unknown as { __notaEq: () => unknown }).__notaEq = () => ({ bands: filters.map((f) => +f.gain.value.toFixed(2)), preamp: preamp?.gain.value, norm: [...normGain.values()].map((g) => +g.gain.value.toFixed(3)) })
+
+/* ---------- volume normalization ---------- */
+const TARGET_DB = -18 // same reference loudness as ReplayGain
+const clampGain = (db: number): number => Math.max(-15, Math.min(8, db))
+const measuring = new Set<number>()
+
+/** Correction for a track in dB, or null when it is unknown (not measured yet / not measurable). */
+function gainFor(t: Track): number | null {
+  if (Number.isFinite(t.gainDb)) return clampGain(t.gainDb!)
+  const m = st().gains[t.id]
+  return Number.isFinite(m) ? m : null
+}
+
+function setElementGain(el: HTMLAudioElement, t: Track | null, ramp = false): void {
+  const g = normGain.get(el)
+  if (!g || !ctx) return
+  const db = t && st().settings.normalize ? gainFor(t) ?? 0 : 0
+  const v = Math.pow(10, db / 20)
+  g.gain.cancelScheduledValues(ctx.currentTime)
+  if (ramp) g.gain.setTargetAtTime(v, ctx.currentTime, 0.4)
+  else g.gain.setValueAtTime(v, ctx.currentTime)
+}
+
+/** Re-applies normalization to whatever is loaded (after the setting changes). */
+export function applyNormalization(): void {
+  applyEq()
+  const t = current(st())
+  setElementGain(active, t, true)
+  if (pre) {
+    const pt = peekNext()
+    if (pt && pt.id === pre.id) setElementGain(pre.el, pt)
+  }
+  if (t && st().settings.normalize) void measure(t).then(() => { const n = peekNext(); if (n) void measure(n) })
+}
+
+/**
+ * Measures a local file's loudness (gated mean power of the first ~8 MB of decoded audio) and stores a correction
+ * towards TARGET_DB, limited so the peak does not go far above full scale (the limiter catches the rest).
+ */
+async function measure(t: Track): Promise<void> {
+  const uri = playableUri(t)
+  if (!uri.startsWith('nota-file:') || gainFor(t) !== null || measuring.has(t.id)) return
+  measuring.add(t.id)
+  try {
+    const decode = async (range: boolean): Promise<AudioBuffer> => {
+      const res = await fetch(uri, range ? { headers: { Range: 'bytes=0-8388607' } } : {})
+      if (!res.ok) throw new Error(`HTTP ${res.status}`)
+      const total = +(res.headers.get('Content-Range')?.split('/')[1] ?? res.headers.get('Content-Length') ?? 0)
+      if (!range && total > 80e6) throw new Error('too big')
+      const oc = new OfflineAudioContext(1, 1, 44100)
+      return oc.decodeAudioData(await res.arrayBuffer())
+    }
+    // A partial file decodes for MP3/OGG/WAV; containers with the index at the end (some M4A) need the whole file.
+    const buf = await decode(true).catch(() => decode(false))
+    const sr = buf.sampleRate, block = Math.floor(sr * 0.4)
+    const chans = Array.from({ length: buf.numberOfChannels }, (_, c) => buf.getChannelData(c))
+    const powers: number[] = []
+    let peak = 0
+    for (let i = 0; i + block <= buf.length; i += block) {
+      let sum = 0
+      for (const d of chans) for (let k = i; k < i + block; k++) { const x = d[k]; sum += x * x; const a = x < 0 ? -x : x; if (a > peak) peak = a }
+      powers.push(sum / (block * chans.length))
+    }
+    const db = (p: number): number => 10 * Math.log10(p || 1e-12)
+    const loud = powers.filter((p) => db(p) > -70)
+    if (!loud.length) return
+    const mean = loud.reduce((a, b) => a + b, 0) / loud.length
+    const gated = loud.filter((p) => db(p) > db(mean) - 10)
+    const level = db(gated.reduce((a, b) => a + b, 0) / (gated.length || 1))
+    let gain = clampGain(TARGET_DB - level)
+    if (peak > 0) gain = Math.min(gain, -20 * Math.log10(peak) + 3)
+    const gains = { ...st().gains, [t.id]: +gain.toFixed(2) }
+    st().set({ gains })
+    if (current(st())?.id === t.id) setElementGain(active, t, true)
+    if (pre?.id === t.id) setElementGain(pre.el, t)
+    void persist()
+  } catch { /* unsupported or unreadable: play as is */ } finally { measuring.delete(t.id) }
+}
 
 /** Downloaded online tracks play from disk; everything else uses its own uri. */
 function playableUri(t: Track): string {
@@ -71,24 +207,65 @@ function load(crossfade = false): void {
   if (!t) return
   ensureGraph()
   listen = { id: t.id, ms: 0, counted: false }
+  clearTimeout(gapTimer); gapTimer = undefined
   if (t.isOnline && t.onlineId) window.nota.cancelResolves(t.onlineId) // stop resolving tracks the user already skipped
   const out = active
-  const inc = crossfade && !out.paused ? other() : out
-  if (inc === out) { stopFade(); out.volume = master() }
-  inc.src = playableUri(t)
-  inc.currentTime = 0
+  // Gapless: the next song may already be loaded (and buffered) in the other element.
+  const ready = pre && pre.id === t.id && pre.el === other() && !pre.el.error && pre.src === playableUri(t) ? pre.el : null
+  pre = null
+  const inc = ready ?? (crossfade && !out.paused ? other() : out)
+  if (!crossfade || out.paused) { stopFade(); inc.volume = master() }
+  if (inc !== ready) { inc.src = playableUri(t); inc.currentTime = 0 }
+  setElementGain(inc, t)
   active = inc
+  if (inc !== out && (!crossfade || out.paused)) out.pause()
   inc.play().catch(() => st().set({ playing: false }))
-  if (inc !== out) startFade(out, inc, Math.max(1, st().settings.crossfadeSec) * 1000)
+  if (inc !== out && crossfade && !out.paused) startFade(out, inc, Math.max(1, st().settings.crossfadeSec) * 1000)
   void publishMetadata(t)
   prefetchNext()
+  if (st().settings.normalize) void measure(t).then(() => { const n = peekNext(); if (n) void measure(n) })
+}
+
+/* ---------- gapless ---------- */
+let pre: { id: number; el: HTMLAudioElement; src: string } | null = null
+let gapTimer: ReturnType<typeof setTimeout> | undefined
+/** Shuffle pick made in advance (so the preloaded song is the one that really plays next). */
+let planned: number | null = null
+
+/** The track `next(true)` will play, without side effects (picks the shuffle target now). */
+function peekNext(): Track | null {
+  const { queue, index, repeat, shuffle, stopAfterTrack } = st()
+  if (!queue.length || stopAfterTrack || repeat === 'one') return null
+  if (shuffle && queue.length > 1) {
+    if (planned == null || planned === index || played.has(planned)) {
+      const pool = queue.map((_, i) => i).filter((i) => !played.has(i))
+      if (!pool.length) return null // a new cycle: chosen when it starts
+      planned = pool[Math.floor(Math.random() * pool.length)]
+    }
+    return queue[planned] ?? null
+  }
+  const n = index + 1 < queue.length ? index + 1 : repeat === 'all' ? 0 : -1
+  return n >= 0 ? queue[n] : null
+}
+
+/** Loads the next song into the idle element shortly before the current one ends. */
+function preloadNext(): void {
+  const t = peekNext()
+  if (!t || (pre && pre.id === t.id)) return
+  if (t.isOnline && !st().offline[t.id]) return // streams are prefetched by the main process instead
+  const el = other()
+  if (fade) return
+  const src = playableUri(t)
+  el.src = src; el.currentTime = 0; el.volume = master()
+  setElementGain(el, t)
+  el.load()
+  pre = { id: t.id, el, src }
 }
 
 /** Warms the stream URL of the next online track so the transition is instant. */
 function prefetchNext(): void {
-  const { queue, index, offline, shuffle } = st()
-  const n = shuffle ? undefined : queue[index + 1]
-  if (n?.isOnline && n.onlineId && !offline[n.id]) window.nota.prefetch(n.onlineId)
+  const n = peekNext()
+  if (n?.isOnline && n.onlineId && !st().offline[n.id]) window.nota.prefetch(n.onlineId)
 }
 
 let artBlob: string | null = null
@@ -110,7 +287,7 @@ async function publishMetadata(t: Track): Promise<void> {
 /** Shuffle bookkeeping: indices already played in this cycle and the path taken (for Previous). */
 let played = new Set<number>()
 let history: number[] = []
-const resetOrder = (index: number): void => { played = new Set([index]); history = [] }
+const resetOrder = (index: number): void => { played = new Set([index]); history = []; planned = null; pre = null }
 
 export function playQueue(queue: Track[], index: number): void {
   queue.forEach(remember)
@@ -140,7 +317,8 @@ export function next(auto = false, fadeNext = false): void {
       played = new Set([index])
       pool = queue.map((_, i) => i).filter((i) => i !== index)
     }
-    n = pool[Math.floor(Math.random() * pool.length)]
+    n = planned != null && pool.includes(planned) ? planned : pool[Math.floor(Math.random() * pool.length)]
+    planned = null
   } else {
     n = index + 1
     if (n >= queue.length) {
@@ -251,6 +429,17 @@ for (const el of [A, B]) {
     const cf = st().settings.crossfadeSec
     const { repeat, stopAfterTrack, queue, index, shuffle } = st()
     if (cf > 0 && !fade && !stopAfterTrack && repeat !== 'one' && isFinite(el.duration) && el.duration > cf * 2 && el.duration - el.currentTime <= cf && hasNextTrack(queue.length, index, shuffle, repeat)) next(true, true)
+    // Gapless: buffer the next song ~20 s ahead, then switch on time instead of waiting for "ended" + loading.
+    if (!cf && st().settings.gapless && isFinite(el.duration) && !el.paused) {
+      const left = el.duration - el.currentTime
+      if (left < 20) preloadNext()
+      const t2 = current(st())
+      const nxt = peekNext()
+      if (left < 0.6 && !gapTimer && pre && nxt && pre.id === nxt.id && pre.el.readyState >= 3 && t2) {
+        const id = t2.id
+        gapTimer = setTimeout(() => { gapTimer = undefined; if (current(st())?.id === id && el === active && !el.paused && el.duration - el.currentTime < 1) next(true) }, Math.max(0, left * 1000 - 40))
+      }
+    }
   })
 }
 
@@ -270,6 +459,7 @@ export function restore(tracks: Track[]): void {
   if (!queue.length) return
   const index = Math.min(Math.max(0, r.index), queue.length - 1)
   const t = queue[index]
+  resetOrder(index)
   st().set({ queue, index, positionMs: r.positionMs, durationMs: t.durationMs })
   active.src = playableUri(t)
   active.addEventListener('loadedmetadata', () => { active.currentTime = r.positionMs / 1000 }, { once: true })
@@ -315,4 +505,39 @@ export function clearUpcoming(): void {
   if (index < 0) return
   resetOrder(0)
   st().set({ queue: [queue[index]], index: 0 })
+}
+
+/** Drag & drop in "Up next". `to` is the final position; the playing song keeps playing. */
+export function moveInQueue(from: number, to: number): void {
+  const { queue, index } = st()
+  if (from < 0 || from >= queue.length) return
+  const dest = Math.max(0, Math.min(to, queue.length - 1))
+  if (from === dest) return
+  const q = moveItem(queue, from, dest)
+  const remap = (i: number): number => {
+    if (i === from) return dest
+    if (from < dest) return i > from && i <= dest ? i - 1 : i
+    return i >= dest && i < from ? i + 1 : i
+  }
+  const ni = index >= 0 ? remap(index) : -1
+  played = new Set([...played].map(remap))
+  history = history.map(remap)
+  if (planned != null) planned = remap(planned)
+  st().set({ queue: q, index: ni })
+  if (pre && peekNext()?.id !== pre.id) {
+    pre = null
+    clearTimeout(gapTimer); gapTimer = undefined
+  }
+  void persist()
+}
+
+/** Saves the current queue as a new playlist. */
+export function saveQueueAsPlaylist(name?: string): string | null {
+  const { queue } = st()
+  if (!queue.length) return null
+  queue.forEach(remember)
+  const n = freePlaylistName(name || 'Queue')
+  const id = createPlaylist(n, queue.map((t) => t.id))
+  if (id) notify(`Saved the queue as “${n}”.`)
+  return id
 }
