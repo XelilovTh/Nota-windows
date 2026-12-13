@@ -43,5 +43,9 @@ version (see `LICENSE`). It is distributed in the hope that it will be useful, b
 - Regenerate the notices after changing dependencies: `npm run notices`.
 
 ## Code signing
+_Free code signing by [SignPath.io](https://signpath.io), certificate by [SignPath Foundation](https://signpath.org): application pending, see the status below._
+
 See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md). Releases are currently unsigned, so Windows SmartScreen may show
 "Windows protected your PC": choose **More info > Run anyway** after checking the SHA-256 in the release's `SHA256SUMS.txt`.
+
+Privacy: see [PRIVACY.md](PRIVACY.md) (no telemetry).
