@@ -40,6 +40,8 @@ interface State {
   downloads: Record<string, number>
   toast: string | null
   tab: TabId
+  /** Version whose Home banner the user closed. */
+  bannerHidden: string | null
   /** Keyboard shortcut cheat sheet. */
   help: boolean
   /** Full player: open / closing (CSS exit animation) / closed. */
@@ -79,6 +81,7 @@ export const useStore = create<State>((set) => ({
   downloads: {},
   toast: null,
   tab: 'home',
+  bannerHidden: localStorage.getItem('updateDismissed'),
   help: false,
   np: 'closed',
   mini: false,
@@ -251,4 +254,21 @@ export function createPlaylist(name: string, firstTrackId?: number): string | nu
   st.set({ playlists: [...st.playlists, { id, name: n, trackIds: firstTrackId != null ? [firstTrackId] : [] }] })
   void persist()
   return id
+}
+
+/** Checks GitHub for a newer release. Announces a given version once (toast); the badge/banner stay until dismissed. */
+export async function checkForUpdate(): Promise<void> {
+  const r = await window.nota.checkUpdate()
+  if (r.status !== 'available') return
+  useStore.getState().set({ update: { version: r.version, url: r.url } })
+  if (localStorage.getItem('updateAnnounced') !== r.version) {
+    localStorage.setItem('updateAnnounced', r.version)
+    notify(`Nota ${r.version} is available. Open Settings → About to download it.`)
+  }
+}
+
+/** Hides the Home banner for this version (the Settings badge and the About row remain). */
+export function dismissUpdateBanner(version: string): void {
+  localStorage.setItem('updateDismissed', version)
+  useStore.getState().set({ bannerHidden: version })
 }

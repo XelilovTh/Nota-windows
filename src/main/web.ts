@@ -37,6 +37,8 @@ export type UpdateResult = { status: 'available'; version: string; url: string }
 
 /** Update check straight from GitHub Releases: no identifiers sent. "error" means we could not tell (offline etc.). */
 export async function checkUpdate(): Promise<UpdateResult> {
+  // QA only (never set for real users): pretend a newer release exists.
+  if (process.env['NOTA_SMOKE'] && process.env['NOTA_FAKE_UPDATE']) return { status: 'available', version: process.env['NOTA_FAKE_UPDATE'], url: RELEASES + 'tag/v' + process.env['NOTA_FAKE_UPDATE'] }
   try {
     const r = await fetch('https://api.github.com/repos/XelilovTh/Nota-windows/releases/latest', {
       headers: { Accept: 'application/vnd.github+json', 'User-Agent': 'Nota-Windows' }, signal: AbortSignal.timeout(10_000)

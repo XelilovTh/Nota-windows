@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useMemo, useRef, useState } from 'react'
 import type { Track } from '@shared/types'
-import { useStore, persist, notify, useAllTracks, addFolders, removeFolder, rescan, shuffled, type ThemeMode } from '../state/store'
+import { useStore, persist, notify, dismissUpdateBanner, useAllTracks, addFolders, removeFolder, rescan, shuffled, type ThemeMode } from '../state/store'
 import { playQueue, toggle } from '../state/player'
 import { TrackList } from '../components/TrackList'
 import { GlassDialog } from '../components/Glass'
@@ -114,9 +114,19 @@ export function Home() {
   const [charts, setCharts] = useState<Track[]>([])
   useEffect(() => { void window.nota.charts(0).then((t) => setCharts(t.slice(0, 14))).catch(() => {}) }, [])
   const go = (sel: string): void => useStore.getState().set({ tab: 'playlists', playlistSel: sel })
+  const update = useStore((s) => s.update)
+  const bannerHidden = useStore((s) => s.bannerHidden)
 
   return (<>
     <h1>{greeting()}</h1>
+    {update && bannerHidden !== update.version && (
+      <div className="update-banner" role="status">
+        <Icon name="download" size={20} />
+        <div className="grow"><b>Nota {update.version} is available</b><div className="muted small">A newer version is ready to download.</div></div>
+        <button className="btn" onClick={() => window.nota.openExternal(update.url)}>Download</button>
+        <button className="icon" aria-label="Dismiss" title="Dismiss" onClick={() => dismissUpdateBanner(update.version)}><Icon name="close" size={18} /></button>
+      </div>
+    )}
     <EmptyLibrary />
     {hero && (
       <div className="hero" style={{ ['--art' as string]: hero.artworkUrl ? `url("${hero.artworkUrl}")` : 'none' }}>

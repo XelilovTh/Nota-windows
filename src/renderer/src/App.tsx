@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect } from 'react'
-import { useStore, current, allTracks, snapshot, rescan } from './state/store'
+import { useStore, current, allTracks, snapshot, rescan, checkForUpdate } from './state/store'
 import { Toast } from './components/Toast'
 import { initMediaKeys, restore, toggle, next, prev, applyVolume, seekBy, volumeBy, toggleMute } from './state/player'
 import { PlayerBar } from './components/PlayerBar'
@@ -36,6 +36,7 @@ export function App() {
     document.querySelector('.content')?.scrollTo({ top: 0, behavior: 'smooth' })
   }
   const np = useStore((s) => s.np)
+  const hasUpdate = useStore((s) => !!s.update)
   const themeMode = useStore((s) => s.settings.themeMode)
   const art = useStore((s) => current(s)?.artworkUrl ?? null)
 
@@ -56,7 +57,11 @@ export function App() {
       window.nota.onDownloadProgress((id, pct) => { const s = useStore.getState(); if (id in s.downloads) s.set({ downloads: { ...s.downloads, [id]: pct } }) }) // ignore late events after a download finished
       if (settings.folders.length) await rescan(settings.folders)
       restore(allTracks(useStore.getState()))
-      if (settings.updateCheck) window.nota.checkUpdate().then((r) => { if (r.status === 'available') useStore.getState().set({ update: { version: r.version, url: r.url } }) })
+      if (settings.updateCheck) {
+        void checkForUpdate()
+        // long-running sessions (music apps stay open for days) re-check every 6 hours
+        setInterval(() => { if (useStore.getState().settings.updateCheck) void checkForUpdate() }, 6 * 3600_000)
+      }
     })()
   }, [])
 
@@ -159,7 +164,7 @@ export function App() {
             <span className="lens" style={{ transform: `translateY(${idx * NAV_STEP}px)` }} />
             {TABS.map(([id, label, icon]) => (
               <button key={id} className={`nav ${tab === id ? 'sel' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
-                <Icon name={icon} size={22} /><span className="lbl">{label}</span>
+                <Icon name={icon} size={22} /><span className="lbl">{label}</span>{id === 'settings' && hasUpdate && <i className="dot-badge" title="Update available" aria-label="Update available" />}
               </button>
             ))}
           </nav>
