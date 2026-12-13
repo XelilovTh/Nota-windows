@@ -75,3 +75,8 @@ input[type=range] { accent-color: var(--primary); }
 
 .area { min-height: 110px; resize: vertical; font: inherit; display: block; max-width: none; }
 .dialog { max-width: min(480px, 90vw); }
+
+/* The top 40px is the window drag region; clicks there never reach the DOM, so the close button sits below it. */
+.np-close { top: calc(var(--titlebar-h) + 8px); left: var(--screen-pad); width: 44px; height: 44px; display: grid; place-items: center; border-radius: var(--radius-pill); background: var(--glass-subtle); border: 1px solid var(--border-highlight); -webkit-app-region: no-drag; z-index: 2; }
+.np-close:hover { background: var(--lens-fill); }
+.np { padding-top: calc(var(--titlebar-h) + 16px); }
