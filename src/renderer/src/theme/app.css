@@ -206,7 +206,7 @@ input[type=range]:hover::-webkit-slider-runnable-track { height: 7px; } input[ty
 .ly-tools { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-bottom: 8px; }
 .ly-tools button { padding: 5px 12px; font-size: 12px; min-height: 28px; white-space: nowrap; border-radius: var(--radius-pill); background: var(--glass-subtle); border: 1px solid var(--control-border); }
 .ly-tools button:hover { background: var(--sel-bg); } .ly-tools button.on { background: var(--sel-bg); color: var(--accent); }
-.ly-body { overflow-y: auto; overflow-x: hidden; flex: 1; padding: 14vh 4px; scroll-behavior: smooth; }
+.ly-body { position: relative; overflow-y: auto; overflow-x: hidden; flex: 1; padding: 14vh 4px; scroll-behavior: smooth; }
 .ly { font-size: 28px; font-weight: 700; line-height: 1.25; padding: 9px 4px; cursor: pointer; transform-origin: left center; letter-spacing: -.01em;
   opacity: calc(max(var(--ly-dim), 1 - var(--d, 0) * .16)); filter: blur(calc(min(var(--d, 0), 4) * .45px)); transform: scale(.94);
   transition: opacity .5s var(--ease), filter .5s var(--ease), transform .55s var(--spring), color .4s; }
@@ -246,3 +246,12 @@ input[type=range]:hover::-webkit-slider-runnable-track { height: 7px; } input[ty
 .shelf::-webkit-scrollbar { height: 8px; } .shelf::-webkit-scrollbar-thumb { border-width: 2px; }
 .mini .info { gap: 4px; } .mini .controls button { width: 34px; height: 34px; } .mini .controls .play { width: 40px; height: 40px; }
 .mini { margin-top: 36px; height: calc(100% - 42px); }
+
+.viz, .viz-big { transition: opacity .6s; } .viz.idle, .viz-big.idle { opacity: .0; }
+
+.controls .play { position: relative; }
+.controls .play.loading::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2.5px solid transparent; border-top-color: var(--accent); border-right-color: var(--accent2); animation: spin .8s linear infinite; }
+
+/* While the full player covers everything, stop painting the app beneath (also saves GPU). Delay matches npIn. */
+.app { transition: visibility 0s; }
+.app[inert] { visibility: hidden; transition: visibility 0s linear .65s; }

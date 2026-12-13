@@ -172,6 +172,7 @@ export function setVolume(v: number): void {
 export function applyVolume(): void { A.volume = master(); B.volume = master() }
 
 /* ---------- element events (only the active element drives the UI) ---------- */
+let retry = { id: 0, n: 0 }
 let lastTick = 0
 let lastSave = 0
 let lastPos = 0
@@ -184,9 +185,22 @@ for (const el of [A, B]) {
     if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'paused'
   })
   el.addEventListener('ended', () => { if (mine()) next(true) })
+  el.addEventListener('playing', () => { if (mine()) retry = { id: 0, n: 0 } })
+  for (const ev of ['loadstart', 'waiting']) el.addEventListener(ev, () => { if (mine()) st().set({ buffering: true }) })
+  for (const ev of ['playing', 'canplay', 'error', 'emptied', 'pause']) el.addEventListener(ev, () => { if (mine() && (ev !== 'pause' || el.readyState >= 3)) st().set({ buffering: false }) })
   el.addEventListener('error', () => {
     if (!mine()) return
     const t = current(st())
+    // Streams can fail transiently (network blip, slow first resolve): retry twice before bothering the user.
+    if (t?.isOnline && !st().offline[t.id]) {
+      if (retry.id !== t.id) retry = { id: t.id, n: 0 }
+      if (retry.n < 2) {
+        retry.n++
+        const id = t.id
+        setTimeout(() => { if (el === active && current(st())?.id === id) { el.src = playableUri(t); void el.play().catch(() => {}) } }, 1200 * retry.n)
+        return
+      }
+    }
     st().set({ playing: false })
     if (t) notify(t.isOnline ? `Can't stream “${t.title}”. Check your connection or update yt-dlp.` : `Can't play “${t.title}”.`)
   })

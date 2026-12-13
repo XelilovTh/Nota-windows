@@ -16,6 +16,8 @@ interface State {
   queue: Track[]
   index: number
   playing: boolean
+  /** True while the active track is still loading/buffering (shows a spinner). */
+  buffering: boolean
   positionMs: number
   durationMs: number
   shuffle: boolean
@@ -55,6 +57,7 @@ export const useStore = create<State>((set) => ({
   queue: [],
   index: -1,
   playing: false,
+  buffering: false,
   positionMs: 0,
   durationMs: 0,
   shuffle: false,

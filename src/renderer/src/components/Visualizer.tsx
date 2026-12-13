@@ -38,5 +38,5 @@ export function Visualizer({ bars = 28, className }: { bars?: number; className?
     raf = requestAnimationFrame(draw)
     return () => cancelAnimationFrame(raf)
   }, [bars, playing])
-  return <canvas ref={ref} className={className} aria-hidden />
+  return <canvas ref={ref} className={`${className ?? ''} ${playing ? '' : 'idle'}`} aria-hidden />
 }

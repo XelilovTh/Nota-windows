@@ -23,13 +23,13 @@ export function PlayerBar({ onOpen }: { onOpen: () => void }) {
       <div className="pb-track" role={t ? 'button' : undefined} tabIndex={t ? 0 : undefined} aria-label={t ? 'Open player' : undefined}
         onKeyDown={(e) => { if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen() } }}>
         <Art track={t} size={56} />
-        <div className="grow"><div className="title">{t?.title ?? 'Nothing playing'}</div><div className="muted small title">{t?.artist ?? 'Pick a song to start'}</div></div>
+        <div className="grow"><div className="title">{t?.title ?? 'Nothing playing'}</div><div className="muted small title">{s.buffering ? 'Loading…' : t?.artist ?? 'Pick a song to start'}</div></div>
       </div>
       <div className="pb-center" data-nopen>
         <div className="controls">
           <button className={s.shuffle ? 'on' : ''} aria-label="Shuffle" aria-pressed={s.shuffle} title="Shuffle" onClick={() => { s.set({ shuffle: !s.shuffle }); void persist() }}><Icon name="shuffle" /></button>
           <button aria-label="Previous" title="Previous" onClick={prev}><Icon name="prev" size={22} /></button>
-          <button className={`play ${s.playing ? 'live' : ''}`} aria-label={s.playing ? 'Pause' : 'Play'} title={s.playing ? 'Pause' : 'Play'} onClick={toggle}><Icon name={s.playing ? 'pause' : 'play'} size={24} /></button>
+          <button className={`play ${s.playing && !s.buffering ? 'live' : ''} ${s.buffering ? 'loading' : ''}`} aria-label={s.playing ? 'Pause' : 'Play'} title={s.playing ? 'Pause' : 'Play'} onClick={toggle}><Icon name={s.playing ? 'pause' : 'play'} size={24} /></button>
           <button aria-label="Next" title="Next" onClick={() => next()}><Icon name="next" size={22} /></button>
           <button className={s.repeat !== 'off' ? 'on' : ''} aria-label={`Repeat: ${s.repeat}`} title={`Repeat: ${s.repeat}`} onClick={() => { s.set({ repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' }); void persist() }}><Icon name={s.repeat === 'one' ? 'repeatOne' : 'repeat'} /></button>
         </div>

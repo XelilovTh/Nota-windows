@@ -32,7 +32,12 @@ export function LyricsPanel({ track }: { track: Track }) {
   useEffect(() => load(false), [track.id])
 
   const idx = lyrics ? activeLine(lyrics, pos + offset) : -1
-  useEffect(() => { box.current?.querySelector('.ly.on')?.scrollIntoView({ block: 'center', behavior: 'smooth' }) }, [idx])
+  // Scroll only the lyrics box (scrollIntoView would also move the whole overlay).
+  useEffect(() => {
+    const b = box.current
+    const el = b?.querySelector('.ly.on') as HTMLElement | null
+    if (b && el) b.scrollTo({ top: el.offsetTop - b.clientHeight / 2 + el.clientHeight / 2, behavior: 'smooth' })
+  }, [idx])
 
   const pickFile = (): void => {
     const i = document.createElement('input'); i.type = 'file'; i.accept = '.lrc,.txt'

@@ -1,6 +1,6 @@
 import { createHash } from 'crypto'
 import { createWriteStream } from 'fs'
-import { mkdir, rename, unlink, copyFile, stat, readdir, utimes } from 'fs/promises'
+import { mkdir, rename, unlink, copyFile, stat, readdir, utimes, readFile, writeFile } from 'fs/promises'
 import { existsSync } from 'fs'
 import { execFile } from 'child_process'
 import { join } from 'path'
@@ -47,10 +47,16 @@ export function toTrack(it: any): Track | null {
   }
 }
 
+/** Starts the (slow) Innertube session in the background so the first search/play is not paying for it. */
+export function warmup(): void { yt().catch(() => {}) }
+
 export async function searchOnline(query: string): Promise<Track[]> {
   const q = query.trim()
   if (!q) return []
-  const r = await (await yt()).music.search(q, { type: 'song' })
+  const r = await Promise.race([
+    (await yt()).music.search(q, { type: 'song' }),
+    new Promise<never>((_, bad) => setTimeout(() => bad(new Error('search timeout')), 15_000))
+  ])
   const items: any[] = r.songs?.contents ?? []
   return items.map(toTrack).filter((t): t is Track => !!t)
 }
@@ -113,6 +119,16 @@ const pending = new Map<string, Promise<string>>()
  * looked up (and cached) when the track is actually played, prefetched or downloaded. */
 const norm = (s: string): string => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim()
 const qMatches = new Map<string, string>()
+const qFile = (): string => join(app.getPath('userData'), 'chart-matches.json')
+let qLoaded: Promise<void> | null = null
+/** Chart-entry -> video id matches survive restarts, so a known song skips the search step (~1-3 s). */
+function loadMatches(): Promise<void> {
+  return (qLoaded ??= readFile(qFile(), 'utf8').then((t) => { for (const [k, v] of Object.entries(JSON.parse(t) as Record<string, string>)) qMatches.set(k, v) }).catch(() => {}))
+}
+async function saveMatches(): Promise<void> {
+  const entries = [...qMatches.entries()].slice(-2000)
+  await writeFile(qFile(), JSON.stringify(Object.fromEntries(entries))).catch(() => {})
+}
 
 export function chartOnlineId(artist: string, title: string): string { return `q:${artist} - ${title}` }
 
@@ -129,6 +145,7 @@ function score(c: Track, artist: string, title: string, durMs: number): number {
 /** Maps a chart entry ("q:" id) to the best-matching YouTube Music video id. Plain video ids pass through. */
 export async function realVideoId(id: string, durMs = 0): Promise<string> {
   if (!id.startsWith('q:')) return id
+  await loadMatches()
   const hit = qMatches.get(id)
   if (hit) return hit
   const [artist, ...rest] = id.slice(2).split(' - ')
@@ -137,6 +154,7 @@ export async function realVideoId(id: string, durMs = 0): Promise<string> {
   const best = cands.map((c) => ({ c, s: score(c, artist, title, durMs) })).sort((a, b) => b.s - a.s)[0]
   if (!best?.c.onlineId) throw new Error(`No match for ${id}`)
   qMatches.set(id, best.c.onlineId)
+  void saveMatches()
   return best.c.onlineId
 }
 
@@ -171,7 +189,10 @@ export function resolveStream(id: string, fresh = false): Promise<string> {
   const p = (async () => {
     const real = await realVideoId(videoId)
     const bin = await ytDlpPath()
-    const out = await limited(() => run(bin, ['-g', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--no-warnings', `https://www.youtube.com/watch?v=${real}`], 40_000))
+    // One retry: the first run of a freshly copied yt-dlp.exe can be slow (antivirus scan) or fail transiently.
+    const args = ['-g', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--no-warnings', `https://www.youtube.com/watch?v=${real}`]
+    let out: string
+    try { out = await limited(() => run(bin, args, 40_000)) } catch { out = await limited(() => run(bin, args, 40_000)) }
     const url = out.split(/\r?\n/).find((l) => l.startsWith('http'))
     if (!url) throw new Error('yt-dlp returned no URL')
     urlCache.set(videoId, { url, exp: Date.now() + 90 * 60_000 })

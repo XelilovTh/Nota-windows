@@ -38,7 +38,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
       <button className="np-close" onClick={onClose} title="Close (Esc)" aria-label="Close player"><Icon name="down" size={24} /></button>
       <div className="np-left">
         <div className={`np-art ${s.playing ? '' : 'paused'}`}><Art track={t} size={340} /></div>
-        <div className="np-title title">{t.title}</div><div className="muted">{t.artist}</div>
+        <div className="np-title title">{t.title}</div><div className="muted">{s.buffering ? 'Loading…' : t.artist}</div>
         <Visualizer bars={34} className="viz-big" />
         <div className="seek"><span className="tnum small muted">{fmt(s.positionMs)}</span>
           <Range label="Seek" min={0} max={1000} value={pct * 10} onChange={(v) => seek((v / 1000) * s.durationMs)} />
@@ -46,7 +46,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
         <div className="controls">
           <button className={s.shuffle ? 'on' : ''} aria-label="Shuffle" aria-pressed={s.shuffle} title="Shuffle" onClick={() => { s.set({ shuffle: !s.shuffle }); void persist() }}><Icon name="shuffle" /></button>
           <button aria-label="Previous" title="Previous" onClick={prev}><Icon name="prev" size={24} /></button>
-          <button className={`play ${s.playing ? 'live' : ''}`} aria-label={s.playing ? 'Pause' : 'Play'} title={s.playing ? 'Pause' : 'Play'} onClick={toggle}><Icon name={s.playing ? 'pause' : 'play'} size={26} /></button>
+          <button className={`play ${s.playing && !s.buffering ? 'live' : ''} ${s.buffering ? 'loading' : ''}`} aria-label={s.playing ? 'Pause' : 'Play'} title={s.playing ? 'Pause' : 'Play'} onClick={toggle}><Icon name={s.playing ? 'pause' : 'play'} size={26} /></button>
           <button aria-label="Next" title="Next" onClick={() => next()}><Icon name="next" size={24} /></button>
           <button className={s.repeat !== 'off' ? 'on' : ''} aria-label={`Repeat: ${s.repeat}`} title={`Repeat: ${s.repeat}`} onClick={cycleRepeat}><Icon name={s.repeat === 'one' ? 'repeatOne' : 'repeat'} /></button>
         </div>

@@ -8,7 +8,7 @@ import { translateLines, TARGET_LANGUAGES } from './translate'
 import { artColors } from './colors'
 import { sendFeedback, checkUpdate, openExternalSafe, PRIVACY_URL, type FeedbackCategory } from './web'
 import { keyStatus, setKey, transcribeGemini, transcribeGroq, type Provider } from './ai'
-import { searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, topCharts, setCacheLimitMb, cacheStats, clearCache } from './online'
+import { searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, warmup, topCharts, setCacheLimitMb, cacheStats, clearCache } from './online'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'nota-file', privileges: { stream: true, supportFetchAPI: true, bypassCSP: true, corsEnabled: true } },
@@ -164,7 +164,7 @@ app.whenReady().then(() => {
     return serveFile(p, req.headers.get('range'), MIME[extname(p).toLowerCase()] ?? 'application/octet-stream')
   })
 
-  protocol.handle('nota-online', (req) => proxyStream(onlineIdFrom(req.url), req.headers.get('range')).catch(() => new Response('error', { status: 502 })))
+  protocol.handle('nota-online', (req) => proxyStream(onlineIdFrom(req.url), req.headers.get('range')).catch((e) => { console.error('[nota-online]', String(e)); return new Response('error', { status: 502 }) }))
 
   ipcMain.on('online:prefetch', (_e, videoId: string) => prefetchStream(videoId))
   const chartCache = new Map<number, { at: number; tracks: unknown }>()
@@ -265,6 +265,7 @@ app.whenReady().then(() => {
   createWindow()
   createTray()
   if (!process.env['NOTA_SMOKE']) void maybeUpdateYtDlp()
+  warmup()
   if (process.env['NOTA_SMOKE']) runSmoke()
 
 })
