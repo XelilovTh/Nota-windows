@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, protocol, screen } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, protocol, screen, shell } from 'electron'
 import { join, extname } from 'path'
 import { createReadStream } from 'fs'
 import { Readable } from 'stream'
@@ -6,6 +6,7 @@ import { readFile, writeFile, mkdir, stat, unlink, rename, readdir } from 'fs/pr
 import { writeFileSync, renameSync, readFileSync, mkdirSync } from 'fs'
 import { scanFolders } from './library'
 import { translateLines, TARGET_LANGUAGES } from './translate'
+import { artColors } from './colors'
 import { sendFeedback, checkUpdate, openExternalSafe, PRIVACY_URL, type FeedbackCategory } from './web'
 import { keyStatus, setKey, transcribeGemini, transcribeGroq, type Provider } from './ai'
 import { searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, topCharts } from './online'
@@ -144,6 +145,14 @@ app.whenReady().then(() => {
   ipcMain.handle('update:check', checkUpdate)
   ipcMain.on('open:external', (_e, url: string) => openExternalSafe(url))
   ipcMain.handle('app:privacyUrl', () => PRIVACY_URL)
+  // Only audio files can be trashed / revealed from the renderer.
+  const AUDIO = /[.](mp3|m4a|flac|ogg|opus|wav|aac|wma)$/i
+  ipcMain.handle('file:trash', async (_e, p: string) => {
+    if (typeof p !== 'string' || !AUDIO.test(p)) return false
+    try { await shell.trashItem(p); return true } catch { return false }
+  })
+  ipcMain.on('file:reveal', (_e, p: string) => { if (typeof p === 'string' && AUDIO.test(p)) shell.showItemInFolder(p) })
+  ipcMain.handle('art:colors', (_e, url: string) => artColors(url))
   ipcMain.handle('translate:lines', (_e, lines: string[], language: string) => translateLines(lines, language))
   ipcMain.handle('translate:languages', () => TARGET_LANGUAGES)
   ipcMain.handle('keys:status', keyStatus)

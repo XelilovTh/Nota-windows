@@ -1,26 +1,36 @@
 import { useEffect, useState } from 'react'
-import { useStore, allTracks, snapshot, rescan } from './state/store'
+import { useStore, current, allTracks, snapshot, rescan } from './state/store'
 import { Toast } from './components/Toast'
 import { initMediaKeys, restore, toggle, next, prev, applyVolume } from './state/player'
 import { PlayerBar } from './components/PlayerBar'
 import { GlassSurface } from './components/Glass'
 import { NowPlaying } from './components/NowPlaying'
+import { Icon } from './components/Icon'
+import { LensDefs } from './components/ui'
 import { Home, Library, Search, Settings } from './screens/Screens'
 import { Playlists } from './screens/Playlists'
 import { Charts } from './screens/Charts'
+import logo from './assets/icon.png'
 
-const TABS = [['home', 'Home', Home], ['charts', 'Charts', Charts], ['playlists', 'Playlists', Playlists], ['search', 'Search', Search], ['library', 'Library', Library], ['settings', 'Settings', Settings]] as const
+const TABS = [
+  ['home', 'Home', 'home', Home], ['charts', 'Charts', 'chart', Charts], ['playlists', 'Playlists', 'playlist', Playlists],
+  ['search', 'Search', 'search', Search], ['library', 'Library', 'library', Library], ['settings', 'Settings', 'settings', Settings]
+] as const
+
+const NAV_STEP = 48 // item height 44 + gap 4
 
 export function App() {
-  const [tab, setTab] = useState<(typeof TABS)[number][0]>('home')
-  const [npOpen, setNpOpen] = useState(false)
+  const tab = useStore((s) => s.tab)
+  const setTab = (t: (typeof TABS)[number][0]): void => useStore.getState().set({ tab: t })
+  const [np, setNp] = useState<'closed' | 'open' | 'closing'>('closed')
   const themeMode = useStore((s) => s.settings.themeMode)
+  const art = useStore((s) => current(s)?.artworkUrl ?? null)
 
   useEffect(() => {
     void (async () => {
       const d = (await window.nota.storeGet()) as Partial<ReturnType<typeof useStore.getState>>
       const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], offlineLocation: 'app' as const, updateCheck: true, ...(d.settings ?? {}) }
-      useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], online: d.online ?? {}, offline: d.offline ?? {}, stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1, })
+      useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], online: d.online ?? {}, overrides: d.overrides ?? {}, offline: d.offline ?? {}, stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1 })
       applyVolume()
       window.nota.onScanProgress((n) => useStore.getState().set({ scanCount: n }))
       initMediaKeys()
@@ -39,14 +49,14 @@ export function App() {
   }, [])
 
   useEffect(() => {
-    const onKey = (e: KeyboardEvent) => {
+    const onKey = (e: KeyboardEvent): void => {
       const el = e.target as HTMLElement
       const typing = ['INPUT', 'SELECT', 'TEXTAREA'].includes(el.tagName)
       // Space belongs to the focused control (button, checkbox, text field...), never to global play/pause.
       if (e.code === 'Space' && !typing && el.tagName !== 'BUTTON' && el.tagName !== 'A' && !el.isContentEditable) { e.preventDefault(); toggle() }
       else if (e.ctrlKey && e.code === 'ArrowRight') next()
       else if (e.ctrlKey && e.code === 'ArrowLeft') prev()
-      else if (e.code === 'Escape') setNpOpen(false)
+      else if (e.code === 'Escape') setNp((s) => (s === 'open' ? 'closing' : s))
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -63,20 +73,58 @@ export function App() {
     return () => mq.removeEventListener('change', apply)
   }, [themeMode])
 
-  const Screen = TABS.find((t) => t[0] === tab)![2]
+  // Accent colors follow the cover art; they cross-fade because --accent/--accent2 are registered properties.
+  useEffect(() => {
+    let alive = true
+    const root = document.documentElement.style
+    if (!art) { root.removeProperty('--accent'); root.removeProperty('--accent2'); return }
+    void window.nota.artColors(art).then((c) => {
+      if (!alive) return
+      if (c) { root.setProperty('--accent', c.c1); root.setProperty('--accent2', c.c2) }
+      else { root.removeProperty('--accent'); root.removeProperty('--accent2') }
+    })
+    return () => { alive = false }
+  }, [art])
+
+  // Cursor-following light on glass surfaces, rows and cards (one delegated listener, rAF-throttled).
+  useEffect(() => {
+    let raf = 0
+    const move = (e: PointerEvent): void => {
+      cancelAnimationFrame(raf)
+      raf = requestAnimationFrame(() => {
+        const el = (e.target as HTMLElement | null)?.closest?.('.glass, .row, .card') as HTMLElement | null
+        if (!el) return
+        const r = el.getBoundingClientRect()
+        el.style.setProperty('--mx', `${e.clientX - r.left}px`)
+        el.style.setProperty('--my', `${e.clientY - r.top}px`)
+      })
+    }
+    document.addEventListener('pointermove', move, { passive: true })
+    return () => { document.removeEventListener('pointermove', move); cancelAnimationFrame(raf) }
+  }, [])
+
+  const idx = TABS.findIndex((t) => t[0] === tab)
+  const Screen = TABS[idx][3]
   return (
     <>
-      <div className="app" inert={npOpen}>
-        <div className="titlebar">Nota</div>
+      <div className="ambient" aria-hidden><i /><i /><i /></div>
+      <LensDefs />
+      <div className="app" inert={np !== 'closed'}>
+        <div className="titlebar"><img src={logo} alt="" />Nota</div>
         <GlassSurface className="sidebar">
           <nav aria-label="Main" className="side-nav">
-            {TABS.map(([id, label]) => <button key={id} className={`nav ${tab === id ? 'sel' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>{label}</button>)}
+            <span className="lens" style={{ transform: `translateY(${idx * NAV_STEP}px)` }} />
+            {TABS.map(([id, label, icon]) => (
+              <button key={id} className={`nav ${tab === id ? 'sel' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
+                <Icon name={icon} size={22} />{label}
+              </button>
+            ))}
           </nav>
         </GlassSurface>
-        <main className="content"><Screen /></main>
-        <PlayerBar onOpen={() => setNpOpen(true)} />
+        <main className="content"><div className="screen" key={tab}><Screen /></div></main>
+        <PlayerBar onOpen={() => setNp('open')} />
       </div>
-      {npOpen && <NowPlaying onClose={() => setNpOpen(false)} />}
+      {np !== 'closed' && <NowPlaying closing={np === 'closing'} onClose={() => setNp('closing')} onClosed={() => setNp('closed')} />}
       <Toast />
     </>
   )

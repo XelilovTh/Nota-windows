@@ -1,0 +1,19 @@
+/* Keyframes. Springs/eases are tokens in tokens.css. */
+@keyframes screenIn { from { opacity: 0; transform: translateY(18px) scale(.985); filter: blur(8px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes rowIn { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes popIn { from { opacity: 0; transform: translateY(14px) scale(.92); } to { opacity: 1; transform: none; } }
+@keyframes popMenu { from { opacity: 0; transform: scale(.88) translateY(-6px); } to { opacity: 1; transform: none; } }
+@keyframes toastIn { from { opacity: 0; transform: translate(-50%, 24px) scale(.9); } to { opacity: 1; transform: translate(-50%, 0) scale(1); } }
+@keyframes npIn { from { opacity: 0; transform: translateY(7vh) scale(.955); filter: blur(14px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes npOut { to { opacity: 0; transform: translateY(5vh) scale(.97); filter: blur(10px); } }
+@keyframes artIn { from { opacity: 0; transform: translateY(40px) scale(.8) rotate(-3deg); } to { opacity: 1; transform: none; } }
+@keyframes panelIn { from { opacity: 0; transform: translateX(40px); } to { opacity: 1; transform: none; } }
+@keyframes slowZoom { from { transform: scale(1.1) translate(0, 0); } to { transform: scale(1.25) translate(-2%, 2%); } }
+@keyframes eq { 0%, 100% { height: 22%; } 25% { height: 90%; } 50% { height: 45%; } 75% { height: 70%; } }
+@keyframes pulse { 0%, 100% { box-shadow: 0 8px 24px -6px var(--accent), 0 0 0 0 color-mix(in srgb, var(--accent) 45%, transparent); } 50% { box-shadow: 0 8px 28px -4px var(--accent), 0 0 0 10px color-mix(in srgb, var(--accent) 0%, transparent); } }
+@keyframes drift1 { from { transform: translate(0, 0) scale(1); } to { transform: translate(14vw, 10vh) scale(1.2); } }
+@keyframes drift2 { from { transform: translate(0, 0) scale(1.1); } to { transform: translate(-16vw, -8vh) scale(.9); } }
+@keyframes drift3 { from { transform: translate(-6vw, 4vh) scale(.9); } to { transform: translate(8vw, -10vh) scale(1.25); } }
+@keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
+@keyframes spin { to { transform: rotate(360deg); } }

@@ -1,6 +1,6 @@
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 
-interface Props { children: ReactNode; elevated?: boolean; subtle?: boolean; className?: string; style?: CSSProperties; onClick?: () => void }
+interface Props { children: ReactNode; elevated?: boolean; subtle?: boolean; className?: string; style?: CSSProperties; onClick?: (e: React.MouseEvent) => void }
 
 export function GlassSurface({ children, elevated, subtle, className = '', style, onClick }: Props) {
   const cls = `glass ${elevated ? 'glass-elevated' : ''} ${subtle ? 'glass-subtle' : ''} ${onClick ? 'clickable' : ''} ${className}`

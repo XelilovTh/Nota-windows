@@ -3,30 +3,40 @@ import { toggle, next, prev, seek, setVolume } from '../state/player'
 import { GlassSurface } from './Glass'
 import { Art } from './Art'
 import { Icon } from './Icon'
+import { Range } from './ui'
 import { fmt } from '../util'
 
+/** Clicking anywhere on the bar opens the full player, except on the controls themselves. */
 export function PlayerBar({ onOpen }: { onOpen: () => void }) {
   const s = useStore()
   const t = current(s)
-  const pct = s.durationMs ? (s.positionMs / s.durationMs) * 100 : 0
+  const prog = s.durationMs ? (s.positionMs / s.durationMs) * 100 : 0
+  const open = (e: React.MouseEvent): void => {
+    if (!t) return
+    if ((e.target as HTMLElement).closest('button, input, a, [data-nopen]')) return
+    onOpen()
+  }
   return (
-    <GlassSurface elevated className="playerbar">
-      <div className="pb-track" role={t ? 'button' : undefined} tabIndex={t ? 0 : undefined} aria-label={t ? 'Open player' : undefined} style={{ cursor: t ? 'pointer' : undefined }} onClick={() => t && onOpen()} onKeyDown={(e) => { if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen() } }}><Art track={t} size={52} />
-        <div><div className="title">{t?.title ?? 'Nothing playing'}</div><div className="muted small">{t?.artist ?? ''}</div></div>
+    <GlassSurface elevated className="playerbar" style={{ ['--prog' as string]: prog, cursor: t ? 'pointer' : 'default' }} onClick={open}>
+      <span className="glow" aria-hidden />
+      <div className="pb-track" role={t ? 'button' : undefined} tabIndex={t ? 0 : undefined} aria-label={t ? 'Open player' : undefined}
+        onKeyDown={(e) => { if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen() } }}>
+        <Art track={t} size={56} />
+        <div className="grow"><div className="title">{t?.title ?? 'Nothing playing'}</div><div className="muted small title">{t?.artist ?? 'Pick a song to start'}</div></div>
       </div>
-      <div className="pb-center">
+      <div className="pb-center" data-nopen>
         <div className="controls">
           <button className={s.shuffle ? 'on' : ''} aria-label="Shuffle" aria-pressed={s.shuffle} title="Shuffle" onClick={() => { s.set({ shuffle: !s.shuffle }); void persist() }}><Icon name="shuffle" /></button>
           <button aria-label="Previous" title="Previous" onClick={prev}><Icon name="prev" size={22} /></button>
-          <button className="play" aria-label={s.playing ? 'Pause' : 'Play'} title={s.playing ? 'Pause' : 'Play'} onClick={toggle}><Icon name={s.playing ? 'pause' : 'play'} size={24} /></button>
+          <button className={`play ${s.playing ? 'live' : ''}`} aria-label={s.playing ? 'Pause' : 'Play'} title={s.playing ? 'Pause' : 'Play'} onClick={toggle}><Icon name={s.playing ? 'pause' : 'play'} size={24} /></button>
           <button aria-label="Next" title="Next" onClick={() => next()}><Icon name="next" size={22} /></button>
           <button className={s.repeat !== 'off' ? 'on' : ''} aria-label={`Repeat: ${s.repeat}`} title={`Repeat: ${s.repeat}`} onClick={() => { s.set({ repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' }); void persist() }}><Icon name={s.repeat === 'one' ? 'repeatOne' : 'repeat'} /></button>
         </div>
         <div className="seek"><span className="tnum small muted">{fmt(s.positionMs)}</span>
-          <input type="range" aria-label="Seek" min={0} max={1000} value={pct * 10} onChange={(e) => seek((+e.target.value / 1000) * s.durationMs)} style={{ ['--pct' as string]: `${pct}%` }} />
+          <Range label="Seek" min={0} max={1000} value={prog * 10} onChange={(v) => seek((v / 1000) * s.durationMs)} />
           <span className="tnum small muted">{fmt(s.durationMs)}</span></div>
       </div>
-      <div className="pb-vol"><Icon name="volume" size={18} /><input type="range" aria-label="Volume" min={0} max={100} value={s.volume * 100} onChange={(e) => setVolume(+e.target.value / 100)} /></div>
+      <div className="pb-vol" data-nopen><Icon name="volume" size={18} /><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
     </GlassSurface>
   )
 }

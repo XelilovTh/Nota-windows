@@ -6,9 +6,12 @@ import { Art } from './Art'
 import { GlassSurface, GlassDialog } from './Glass'
 import { LyricsPanel } from './LyricsPanel'
 import { Icon } from './Icon'
+import { Range, Segmented } from './ui'
 import { fmt } from '../util'
 
-export function NowPlaying({ onClose }: { onClose: () => void }) {
+interface Props { closing: boolean; onClose: () => void; onClosed: () => void }
+
+export function NowPlaying({ closing, onClose, onClosed }: Props) {
   const s = useStore()
   const t = current(s)
   const sleep = useSleep()
@@ -26,40 +29,41 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
   const left = sleep.endsAt ? Math.max(1, Math.ceil((sleep.endsAt - Date.now()) / 60000)) : 0
   const sleepOn = !!sleep.endsAt || s.stopAfterTrack
   const sleepLabel = s.stopAfterTrack ? 'End of track' : left ? `${left} min` : ''
-  const cycleRepeat = () => { s.set({ repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' }); void persist() }
+  const cycleRepeat = (): void => { s.set({ repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' }); void persist() }
 
   return (
-    <div className="np">
+    <div className={`np ${closing ? 'np-out' : 'np-in'}`} onAnimationEnd={(e) => { if (closing && e.target === e.currentTarget) onClosed() }}>
       {t.artworkUrl && <div className="np-bg" style={{ backgroundImage: `url(${t.artworkUrl})` }} />}
       <button className="np-close" onClick={onClose} title="Close (Esc)" aria-label="Close player"><Icon name="down" size={24} /></button>
       <div className="np-left">
-        <Art track={t} size={320} />
+        <div className={`np-art ${s.playing ? '' : 'paused'}`}><Art track={t} size={340} /></div>
         <div className="np-title title">{t.title}</div><div className="muted">{t.artist}</div>
         <div className="seek"><span className="tnum small muted">{fmt(s.positionMs)}</span>
-          <input type="range" aria-label="Seek" min={0} max={1000} value={pct * 10} onChange={(e) => seek((+e.target.value / 1000) * s.durationMs)} />
+          <Range label="Seek" min={0} max={1000} value={pct * 10} onChange={(v) => seek((v / 1000) * s.durationMs)} />
           <span className="tnum small muted">{fmt(s.durationMs)}</span></div>
         <div className="controls">
           <button className={s.shuffle ? 'on' : ''} aria-label="Shuffle" aria-pressed={s.shuffle} title="Shuffle" onClick={() => { s.set({ shuffle: !s.shuffle }); void persist() }}><Icon name="shuffle" /></button>
           <button aria-label="Previous" title="Previous" onClick={prev}><Icon name="prev" size={24} /></button>
-          <button className="play" aria-label={s.playing ? 'Pause' : 'Play'} title={s.playing ? 'Pause' : 'Play'} onClick={toggle}><Icon name={s.playing ? 'pause' : 'play'} size={26} /></button>
+          <button className={`play ${s.playing ? 'live' : ''}`} aria-label={s.playing ? 'Pause' : 'Play'} title={s.playing ? 'Pause' : 'Play'} onClick={toggle}><Icon name={s.playing ? 'pause' : 'play'} size={26} /></button>
           <button aria-label="Next" title="Next" onClick={() => next()}><Icon name="next" size={24} /></button>
           <button className={s.repeat !== 'off' ? 'on' : ''} aria-label={`Repeat: ${s.repeat}`} title={`Repeat: ${s.repeat}`} onClick={cycleRepeat}><Icon name={s.repeat === 'one' ? 'repeatOne' : 'repeat'} /></button>
         </div>
         <div className="controls">
-          <button aria-label={s.favorites.includes(t.id) ? 'Remove from favorites' : 'Add to favorites'} title="Favorite" onClick={() => { remember(t); toggleFavorite(t.id) }}><Icon name={s.favorites.includes(t.id) ? 'heart' : 'heartO'} /></button>
+          <button className={s.favorites.includes(t.id) ? 'on' : ''} aria-label={s.favorites.includes(t.id) ? 'Remove from favorites' : 'Add to favorites'} title="Favorite" onClick={() => { remember(t); toggleFavorite(t.id) }}><Icon name={s.favorites.includes(t.id) ? 'heart' : 'heartO'} /></button>
           <button className={`sleep-btn ${sleepOn ? 'on' : ''}`} onClick={() => setSleepOpen(true)} title="Sleep timer" aria-label="Sleep timer"><Icon name="moon" /><span className="small">{sleepLabel}</span></button>
-          <div className="np-vol"><Icon name="volume" size={18} /><input type="range" aria-label="Volume" min={0} max={100} value={s.volume * 100} onChange={(e) => setVolume(+e.target.value / 100)} /></div>
+          <div className="np-vol"><Icon name="volume" size={18} /><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
         </div>
       </div>
       <GlassSurface className="np-right">
-        <div className="tabs"><button className={panel === 'lyrics' ? 'sel' : ''} onClick={() => setPanel('lyrics')}>Lyrics</button>
-          <button className={panel === 'queue' ? 'sel' : ''} onClick={() => setPanel('queue')}>Up next</button>
-          {panel === 'queue' && s.queue.length > 1 && <button className="queue-clear" onClick={clearUpcoming}>Clear queue</button>}</div>
+        <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
+          <Segmented value={panel} onChange={setPanel} options={[['lyrics', 'Lyrics'], ['queue', 'Up next']]} />
+          {panel === 'queue' && s.queue.length > 1 && <button className="btn-ghost queue-clear" onClick={clearUpcoming}>Clear queue</button>}
+        </div>
         {panel === 'lyrics' ? <LyricsPanel track={t} /> : (
           <div className="ly-body queue">{s.queue.map((q, i) => (
-            <div key={`${q.id}-${i}`} className={`row ${i === s.index ? 'active' : ''}`} onClick={() => jumpTo(i)}>
-              <Art track={q} size={36} /><div className="grow"><div className="title">{q.title}</div><div className="muted small">{q.artist}</div></div>
-              {i !== s.index && <button className="icon" aria-label={`Remove ${q.title} from queue`} title="Remove from queue" onClick={(e) => { e.stopPropagation(); removeFromQueue(i) }}>✕</button>}
+            <div key={`${q.id}-${i}`} className={`row ${i === s.index ? 'active' : ''}`} style={{ ['--i' as string]: i }} onClick={() => jumpTo(i)}>
+              <Art track={q} size={40} /><div className="grow"><div className="title">{q.title}</div><div className="muted small">{q.artist}</div></div>
+              {i !== s.index && <button className="icon" aria-label={`Remove ${q.title} from queue`} title="Remove from queue" onClick={(e) => { e.stopPropagation(); removeFromQueue(i) }}><Icon name="close" size={18} /></button>}
             </div>))}</div>)}
       </GlassSurface>
       {sleepOpen && <GlassDialog onClose={() => setSleepOpen(false)}>

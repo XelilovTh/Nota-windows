@@ -1,9 +1,12 @@
 import { useEffect, useMemo, useState } from 'react'
 import type { Track } from '@shared/types'
 import { useStore, persist, notify, useAllTracks, addFolders, removeFolder, rescan, type ThemeMode } from '../state/store'
+import { playQueue, toggle } from '../state/player'
 import { TrackList } from '../components/TrackList'
 import { GlassSurface, GlassDialog } from '../components/Glass'
 import { Art } from '../components/Art'
+import { Icon } from '../components/Icon'
+import { Segmented, Select, Setting, Switch } from '../components/ui'
 
 const plural = (n: number, one: string, many = one + 's'): string => `${n} ${n === 1 ? one : many}`
 
@@ -11,16 +14,17 @@ const plural = (n: number, one: string, many = one + 's'): string => `${n} ${n =
 function EmptyLibrary() {
   const { tracks, settings, scanning, scanCount } = useStore()
   if (tracks.length) return null
-  if (scanning) return <p className="muted pad">Scanning your music… {scanCount ? `${plural(scanCount, 'song')} found` : ''}</p>
+  if (scanning) return <div><p className="muted pad">Scanning your music… {scanCount ? `${plural(scanCount, 'song')} found` : ''}</p>{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ opacity: 1 - i * 0.2 }} />)}</div>
   return (
     <GlassSurface className="empty">
+      <svg className="vinyl" viewBox="0 0 100 100" aria-hidden><circle cx="50" cy="50" r="48" fill="var(--container-high)" /><circle cx="50" cy="50" r="40" fill="none" stroke="var(--control-border)" strokeWidth="1.2" /><circle cx="50" cy="50" r="31" fill="none" stroke="var(--control-border)" strokeWidth="1.2" /><circle cx="50" cy="50" r="22" fill="none" stroke="var(--control-border)" strokeWidth="1.2" /><circle cx="50" cy="50" r="14" fill="var(--accent)" /><circle cx="50" cy="50" r="3" fill="var(--bg)" /></svg>
       <h2>{settings.folders.length ? 'No songs found' : 'Add your music'}</h2>
       <p className="muted">
         {settings.folders.length
           ? 'None of your music folders contain playable songs. Check the folders in Settings or add another one.'
           : 'Pick the folders where your music lives and Nota will build your library. You can also explore Charts and Online search without adding anything.'}
       </p>
-      <div className="row-form"><button className="btn" onClick={() => void addFolders()}>Add music folder</button></div>
+      <div className="row-form"><button className="btn" onClick={() => void addFolders()}><Icon name="plus" size={18} />Add music folder</button></div>
     </GlassSurface>
   )
 }
@@ -55,32 +59,67 @@ export function Library() {
   return (<>
     <div className="head"><h1>Library</h1>
       <div className="row-form">
-        <select aria-label="Sort by" value={sort} onChange={(e) => setSort(e.target.value as SortKey)}>
-          <option value="title">Title</option><option value="artist">Artist</option><option value="album">Album</option><option value="added">Date added</option></select>
+        <Select label="Sort by" value={sort} onChange={setSort} options={[['title', 'Title'], ['artist', 'Artist'], ['album', 'Album'], ['added', 'Date added']]} />
         <button className="btn-ghost" onClick={() => setDesc(!desc)} aria-label="Toggle sort direction">{desc ? 'Z → A' : 'A → Z'}</button>
       </div></div>
     <EmptyLibrary />
     {tracks.length > 0 && <>
-      <div className="tabs">{(['songs', 'albums', 'folders'] as const).map((v) => <button key={v} className={view === v ? 'sel' : ''} onClick={() => { setView(v); setOpen(null) }}>{v[0].toUpperCase() + v.slice(1)}</button>)}</div>
+      <Segmented value={view} onChange={(v) => { setView(v); setOpen(null) }} options={[['songs', 'Songs'], ['albums', 'Albums'], ['folders', 'Folders']]} />
       {view === 'songs' && <TrackList tracks={sorted} />}
-      {view !== 'songs' && open === null && <div className="grid">{groups.map((g) => (
-        <GlassSurface key={g.key} className="card" onClick={() => setOpen(g.key)}><Art track={g.tracks[0]} size={120} /><div className="title">{g.label}</div><div className="muted small">{plural(g.tracks.length, 'track')}</div></GlassSurface>))}</div>}
-      {view !== 'songs' && open !== null && <><button className="btn-ghost" onClick={() => setOpen(null)}>← Back</button><h2>{groups.find((g) => g.key === open)?.label}</h2><TrackList tracks={groups.find((g) => g.key === open)?.tracks ?? []} /></>}
+      {view !== 'songs' && open === null && <div className="grid">{groups.map((g, i) => (
+        <GlassSurface key={g.key} className="card" style={{ ['--i' as string]: i }} onClick={() => setOpen(g.key)}><Art track={g.tracks[0]} size={120} /><div className="title">{g.label}</div><div className="muted small">{plural(g.tracks.length, 'track')}</div></GlassSurface>))}</div>}
+      {view !== 'songs' && open !== null && <><button className="btn-ghost" onClick={() => setOpen(null)}><Icon name="down" size={16} style={{ transform: 'rotate(90deg)' }} />Back</button><h2>{groups.find((g) => g.key === open)?.label}</h2><TrackList tracks={groups.find((g) => g.key === open)?.tracks ?? []} /></>}
     </>}
   </>)
 }
 
+const greeting = (): string => { const h = new Date().getHours(); return h < 5 ? 'Good night' : h < 12 ? 'Good morning' : h < 18 ? 'Good afternoon' : 'Good evening' }
+
 export function Home() {
   const tracks = useAllTracks()
-  const { favorites, recent } = useStore()
+  const { favorites, recent, stats, playing } = useStore()
+  const cur = useStore((s) => s.queue[s.index] ?? null)
   const byId = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks])
   const played = recent.map((id) => byId.get(id)).filter((t): t is Track => !!t).slice(0, 8)
-  const fav = tracks.filter((t) => favorites.includes(t.id)).slice(0, 5)
+  const favCount = tracks.filter((t) => favorites.includes(t.id)).length
+  const mostCount = Object.values(stats).filter((v) => v > 0).length
   const added = useMemo(() => tracks.filter((t) => !t.isOnline).sort((a, b) => (b.addedMs ?? 0) - (a.addedMs ?? 0)).slice(0, 8), [tracks])
-  return (<><h1>Home</h1>
+  const hero = cur ?? played[0] ?? null
+  const [charts, setCharts] = useState<Track[]>([])
+  useEffect(() => { void window.nota.charts(0).then((t) => setCharts(t.slice(0, 14))).catch(() => {}) }, [])
+  const go = (sel: string): void => useStore.getState().set({ tab: 'playlists', playlistSel: sel })
+
+  return (<>
+    <h1>{greeting()}</h1>
     <EmptyLibrary />
+    {hero && (
+      <GlassSurface className="hero">
+        <Art track={hero} size={132} />
+        <div className="grow">
+          <div className="eyebrow">{cur ? (playing ? 'Now playing' : 'Paused') : 'Continue listening'}</div>
+          <h3 className="title">{hero.title}</h3>
+          <div className="muted">{hero.artist}</div>
+          <div className="row-form">
+            <button className="btn" onClick={() => (cur ? toggle() : playQueue(played.length ? played : [hero], 0))}><Icon name={cur && playing ? 'pause' : 'play'} size={18} />{cur && playing ? 'Pause' : 'Play'}</button>
+          </div>
+        </div>
+      </GlassSurface>
+    )}
+    <h2>Your music</h2>
+    <div className="quick">
+      {([['fav', 'Favorites', 'heart', plural(favCount, 'song')], ['most', 'Most played', 'chart', plural(mostCount, 'song')], ['recent', 'Recently played', 'refresh', plural(recent.length, 'song')]] as const).map(([id, label, icon, sub]) => (
+        <GlassSurface key={id} className="clickable" onClick={() => go(id)}>
+          <span className="ico"><Icon name={icon} size={22} /></span><div><div>{label}</div><div className="muted small">{sub}</div></div>
+        </GlassSurface>))}
+    </div>
+    {charts.length > 0 && <>
+      <div className="head"><h2>Top charts</h2><button className="btn-ghost" onClick={() => useStore.getState().set({ tab: 'charts' })}>See all<Icon name="chevronR" size={16} /></button></div>
+      <div className="shelf">{charts.map((t, i) => (
+        <GlassSurface key={t.id} className="card clickable" style={{ ['--i' as string]: i }} onClick={() => playQueue(charts, i)}>
+          <Art track={t} size={140} /><div className="title">{t.title}</div><div className="muted small title">{t.artist}</div>
+        </GlassSurface>))}</div>
+    </>}
     {played.length > 0 && <><h2>Recently played</h2><TrackList tracks={played} /></>}
-    {fav.length > 0 && <><h2>Favorites</h2><TrackList tracks={fav} /></>}
     {added.length > 0 && <><h2>Recently added</h2><TrackList tracks={added} /></>}
   </>)
 }
@@ -94,7 +133,7 @@ export function Search() {
   const [searched, setSearched] = useState('')
   const local = q.trim() ? tracks.filter((t) => `${t.title} ${t.artist} ${t.album}`.toLowerCase().includes(q.toLowerCase())) : []
 
-  const runOnline = async () => {
+  const runOnline = async (): Promise<void> => {
     const query = q.trim()
     if (!query) return
     setBusy(true); setSearched(query)
@@ -107,11 +146,12 @@ export function Search() {
   }
 
   return (<><h1>Search</h1>
-    <div className="tabs">{(['device', 'online'] as const).map((m) => <button key={m} className={mode === m ? 'sel' : ''} onClick={() => setMode(m)}>{m === 'device' ? 'Device' : 'Online'}</button>)}</div>
-    <input className="field" aria-label="Search" placeholder={mode === 'device' ? 'Search your device…' : 'Search songs online and press Enter…'} value={q}
-      onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => mode === 'online' && e.key === 'Enter' && runOnline()} autoFocus />
+    <Segmented value={mode} onChange={setMode} options={[['device', 'Device'], ['online', 'Online']]} />
+    <div className="searchbox"><Icon name="search" size={20} />
+      <input className="field" aria-label="Search" placeholder={mode === 'device' ? 'Search your device…' : 'Search songs online and press Enter…'} value={q}
+        onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => mode === 'online' && e.key === 'Enter' && runOnline()} autoFocus /></div>
     {mode === 'device' && (q.trim() && !local.length ? <p className="muted pad">No songs match “{q.trim()}”.</p> : <TrackList tracks={local} />)}
-    {mode === 'online' && (busy ? <p className="muted pad">Searching…</p>
+    {mode === 'online' && (busy ? <div>{[0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton" style={{ opacity: 1 - i * 0.16 }} />)}</div>
       : !searched ? <p className="muted pad">Type a song or artist and press Enter.</p>
       : <>
           {q.trim() !== searched && <p className="muted small pad">Showing results for “{searched}”. Press Enter to search for “{q.trim()}”.</p>}
@@ -123,31 +163,27 @@ export function Search() {
 export function Settings() {
   const { settings, set, scanning, scanCount } = useStore()
   const missingNow = useMissing(settings.folders)
+  const save = (patch: Partial<typeof settings>): void => { set({ settings: { ...settings, ...patch } }); void persist() }
   return (<><h1>Settings</h1>
     <h2>Appearance</h2>
-    <select aria-label="Theme" value={settings.themeMode} onChange={(e) => { set({ settings: { ...settings, themeMode: e.target.value as ThemeMode } }); void persist() }}>
-      <option value="system">System</option><option value="dark">Dark</option><option value="light">Light</option></select>
+    <Setting title="Theme" desc="Follow Windows or pick one."><Select label="Theme" value={settings.themeMode} onChange={(v) => save({ themeMode: v as ThemeMode })} options={[['system', 'System'], ['dark', 'Dark'], ['light', 'Light']]} /></Setting>
 
     <h2>Library</h2>
     {!settings.folders.length && <p className="muted small">No music folders yet.</p>}
     {settings.folders.map((f) => (
       <div key={f} className="folder-row">
-        <span className="grow title" title={f}>{f}</span>
+        <Icon name="folder" size={18} /><span className="grow title" title={f}>{f}</span>
         {missingNow.includes(f) && <span className="badge" style={{ color: 'var(--error)' }}>Unavailable</span>}
-        <button className="icon" aria-label={`Remove folder ${f}`} title="Remove folder" onClick={() => void removeFolder(f)}>✕</button>
+        <button className="icon" aria-label={`Remove folder ${f}`} title="Remove folder" onClick={() => void removeFolder(f)}><Icon name="close" size={18} /></button>
       </div>))}
-    <div className="row-form"><button className="btn" onClick={() => void addFolders()}>Add music folder</button>
-      <button className="btn-ghost" disabled={scanning || !settings.folders.length} onClick={() => void rescan()}>{scanning ? `Scanning… ${scanCount || ''}` : 'Rescan'}</button></div>
-    <label className="check"><input type="checkbox" checked={settings.hideShortTracks} onChange={(e) => {
-      set({ settings: { ...settings, hideShortTracks: e.target.checked } }); void persist().then(() => rescan())
-    }} /> Hide tracks shorter than 30 s</label>
+    <div className="row-form"><button className="btn" onClick={() => void addFolders()}><Icon name="plus" size={18} />Add music folder</button>
+      <button className="btn-ghost" disabled={scanning || !settings.folders.length} onClick={() => void rescan()}><Icon name="refresh" size={16} />{scanning ? `Scanning… ${scanCount || ''}` : 'Rescan'}</button></div>
+    <Setting title="Hide short tracks" desc="Skip files shorter than 30 seconds (voice notes, clips)."><Switch label="Hide short tracks" checked={settings.hideShortTracks} onChange={(v) => { set({ settings: { ...settings, hideShortTracks: v } }); void persist().then(() => rescan()) }} /></Setting>
 
     <AiKeys />
 
     <h2>Online &amp; Offline Storage</h2>
-    <select aria-label="Offline storage location" value={settings.offlineLocation} onChange={(e) => { set({ settings: { ...settings, offlineLocation: e.target.value as 'app' | 'music' } }); void persist() }}>
-      <option value="app">App data (private)</option><option value="music">Music/Nota folder</option></select>
-    <div className="muted small">Where downloaded online tracks are saved.</div>
+    <Setting title="Download location" desc="Where downloaded online tracks are saved."><Select label="Offline storage location" value={settings.offlineLocation} onChange={(v) => save({ offlineLocation: v })} options={[['app', 'App data (private)'], ['music', 'Music/Nota folder']]} /></Setting>
 
     <About />
   </>)
@@ -164,9 +200,9 @@ function useMissing(folders: string[]): string[] {
 function AiKeys() {
   const [status, setStatus] = useState<{ gemini: boolean; groq: boolean }>({ gemini: false, groq: false })
   const [draft, setDraft] = useState<{ gemini: string; groq: string }>({ gemini: '', groq: '' })
-  const refresh = () => window.nota.keyStatus().then(setStatus)
+  const refresh = (): Promise<void> => window.nota.keyStatus().then(setStatus)
   useEffect(() => { void refresh() }, [])
-  const save = async (p: 'gemini' | 'groq', key: string | null) => {
+  const save = async (p: 'gemini' | 'groq', key: string | null): Promise<void> => {
     try { await window.nota.setKey(p, key); setDraft({ ...draft, [p]: '' }); await refresh(); notify(key ? 'API key saved (encrypted).' : 'API key removed.') }
     catch { notify('Could not store the key securely.') }
   }
@@ -191,7 +227,7 @@ function About() {
   const [open, setOpen] = useState(false)
   const [checking, setChecking] = useState(false)
   useEffect(() => { void window.nota.version().then(setVersion) }, [])
-  const check = async () => {
+  const check = async (): Promise<void> => {
     setChecking(true)
     const r = await window.nota.checkUpdate()
     setChecking(false)
@@ -207,7 +243,7 @@ function About() {
       <button className="btn-ghost" onClick={() => setOpen(true)}>Send feedback</button>
       <button className="btn-ghost" onClick={async () => window.nota.openExternal(await window.nota.privacyUrl())}>Privacy policy</button>
     </div>
-    <label className="check"><input type="checkbox" checked={settings.updateCheck} onChange={(e) => { set({ settings: { ...settings, updateCheck: e.target.checked } }); void persist() }} /> Check for updates on startup (contacts GitHub; sends no identifiers)</label>
+    <Setting title="Check for updates on startup" desc="Contacts GitHub; sends no identifiers."><Switch label="Check for updates on startup" checked={settings.updateCheck} onChange={(v) => { set({ settings: { ...settings, updateCheck: v } }); void persist() }} /></Setting>
     {open && <Feedback onClose={() => setOpen(false)} version={version} />}
   </>)
 }
@@ -217,7 +253,7 @@ function Feedback({ onClose, version }: { onClose: () => void; version: string }
   const [message, setMessage] = useState('')
   const [contact, setContact] = useState('')
   const [busy, setBusy] = useState(false)
-  const send = async () => {
+  const send = async (): Promise<void> => {
     setBusy(true)
     const r = await window.nota.sendFeedback(category, message, contact)
     setBusy(false)
@@ -225,7 +261,7 @@ function Feedback({ onClose, version }: { onClose: () => void; version: string }
     else notify(r === 'rate_limited' ? 'Too many messages today. Try again tomorrow.' : 'Could not send. Check your connection.')
   }
   return (<GlassDialog onClose={onClose}><h2>Send feedback</h2>
-    <div className="tabs">{CATEGORIES.map(([id, label]) => <button key={id} className={category === id ? 'sel' : ''} onClick={() => setCategory(id)}>{label}</button>)}</div>
+    <Segmented value={category} onChange={setCategory} options={CATEGORIES as [string, string][]} />
     <textarea className="field area" aria-label="Your feedback" placeholder="What's on your mind?" maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />
     <input className="field" aria-label="Contact (optional)" placeholder="Email or @handle (optional)" maxLength={120} value={contact} onChange={(e) => setContact(e.target.value)} />
     <div className="muted small">Also sent: app version {version} and your Windows version.</div>

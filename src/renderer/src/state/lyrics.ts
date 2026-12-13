@@ -44,6 +44,8 @@ export function loadCached(id: number): Lyrics | null | undefined {
   if (s) { const v = JSON.parse(s) as Lyrics; mem.set(id, v); return v }
   return undefined
 }
+/** Drops any cached result (including a cached miss) so the next fetch really goes online again. */
+export function forgetLyrics(id: number): void { mem.delete(id); localStorage.removeItem(key(id)) }
 export function saveLyrics(id: number, l: Lyrics | null): void {
   mem.set(id, l)
   if (l) localStorage.setItem(key(id), JSON.stringify(l)); else localStorage.removeItem(key(id))

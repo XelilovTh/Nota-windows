@@ -3,6 +3,7 @@ import { create } from 'zustand'
 import type { Track } from '@shared/types'
 
 export type Repeat = 'off' | 'all' | 'one'
+export type TabId = 'home' | 'charts' | 'playlists' | 'search' | 'library' | 'settings'
 export type ThemeMode = 'system' | 'light' | 'dark'
 export interface Settings { themeMode: ThemeMode; hideShortTracks: boolean; folders: string[]; offlineLocation: 'app' | 'music'; updateCheck: boolean }
 export interface Playlist { id: string; name: string; trackIds: number[] }
@@ -28,11 +29,16 @@ interface State {
   resume: { ids: number[]; index: number; positionMs: number } | null
   /** Metadata of online tracks the user touched (played, favorited, added) so they survive restarts. */
   online: Record<number, Track>
+  /** User edits to local track info (the audio file's own tags are never rewritten). */
+  overrides: Record<number, Partial<Pick<Track, 'title' | 'artist' | 'album'>>>
   /** Downloaded online tracks: track id -> local file uri. */
   offline: Record<number, string>
   /** Active downloads: videoId -> percent. */
   downloads: Record<string, number>
   toast: string | null
+  tab: TabId
+  /** Playlist screen selection: 'fav' | 'most' | 'recent' | playlist id | null (overview). */
+  playlistSel: string | null
   /** Sleep timer mode: pause when the current track ends. */
   stopAfterTrack: boolean
   update: { version: string; url: string } | null
@@ -58,9 +64,12 @@ export const useStore = create<State>((set) => ({
   recent: [],
   resume: null,
   online: {},
+  overrides: {},
   offline: {},
   downloads: {},
   toast: null,
+  tab: 'home',
+  playlistSel: null,
   stopAfterTrack: false,
   update: null,
   set: (p) => set(p)
@@ -75,7 +84,7 @@ export function snapshot(): Record<string, unknown> {
   const online = Object.fromEntries(Object.entries(s.online).filter(([id]) => keep.has(+id)))
   return {
     settings: s.settings, favorites: s.favorites, playlists: s.playlists,
-    shuffle: s.shuffle, repeat: s.repeat, volume: s.volume, stats: s.stats, recent: s.recent, online, offline: s.offline,
+    shuffle: s.shuffle, repeat: s.repeat, volume: s.volume, stats: s.stats, recent: s.recent, online, overrides: s.overrides, offline: s.offline,
     resume: s.queue.length ? { ids: s.queue.map((t) => t.id), index: s.index, positionMs: s.positionMs } : null
   }
 }
@@ -162,7 +171,7 @@ export async function rescan(folders?: string[]): Promise<void> {
   st.set({ scanning: true, scanCount: 0 })
   try {
     const [tracks, missing] = await Promise.all([window.nota.scan(list, st.settings.hideShortTracks), window.nota.missingFolders(list)])
-    useStore.getState().set({ tracks })
+    useStore.getState().set({ tracks: tracks.map(withOverride) })
     if (missing.length) notify(`${missing.length === 1 ? 'A music folder is' : missing.length + ' music folders are'} unavailable: ${missing[0]}`)
   } catch {
     notify('Scanning failed. Try again.')
@@ -187,4 +196,43 @@ export async function removeFolder(path: string): Promise<void> {
   set({ settings: { ...settings, folders } })
   await persist()
   await rescan(folders)
+}
+
+const withOverride = (t: Track): Track => { const o = useStore.getState().overrides[t.id]; return o ? { ...t, ...o } : t }
+
+/** Saves edited title/artist/album and updates every place the track is shown. */
+export function editTrack(t: Track, patch: Partial<Pick<Track, 'title' | 'artist' | 'album'>>): void {
+  const st = useStore.getState()
+  const clean = Object.fromEntries(Object.entries(patch).filter(([, v]) => typeof v === 'string' && v.trim()).map(([k, v]) => [k, (v as string).trim()]))
+  const apply = (x: Track): Track => (x.id === t.id ? { ...x, ...clean } : x)
+  st.set({ overrides: { ...st.overrides, [t.id]: { ...st.overrides[t.id], ...clean } }, tracks: st.tracks.map(apply), queue: st.queue.map(apply) })
+  void persist()
+}
+
+/** Moves a local file to the Recycle Bin and removes it from the library, queue, favorites and playlists. */
+export async function deleteTrack(t: Track): Promise<void> {
+  if (!t.path) return
+  if (!(await window.nota.trashFile(t.path))) { notify(`Could not delete “${t.title}”.`); return }
+  const st = useStore.getState()
+  const keepIdx = st.queue.findIndex((q) => q.id === t.id)
+  const queue = st.queue.filter((q) => q.id !== t.id)
+  st.set({
+    tracks: st.tracks.filter((x) => x.id !== t.id), queue,
+    index: keepIdx >= 0 && keepIdx < st.index ? st.index - 1 : Math.min(st.index, queue.length - 1),
+    favorites: st.favorites.filter((x) => x !== t.id), recent: st.recent.filter((x) => x !== t.id),
+    playlists: st.playlists.map((p) => ({ ...p, trackIds: p.trackIds.filter((x) => x !== t.id) }))
+  })
+  notify(`Moved “${t.title}” to the Recycle Bin.`)
+  void persist()
+}
+
+export function createPlaylist(name: string, firstTrackId?: number): string | null {
+  const st = useStore.getState()
+  const n = name.trim()
+  if (!n) return null
+  if (st.playlists.some((p) => p.name.toLowerCase() === n.toLowerCase())) { notify('A playlist with this name already exists.'); return null }
+  const id = crypto.randomUUID()
+  st.set({ playlists: [...st.playlists, { id, name: n, trackIds: firstTrackId != null ? [firstTrackId] : [] }] })
+  void persist()
+  return id
 }

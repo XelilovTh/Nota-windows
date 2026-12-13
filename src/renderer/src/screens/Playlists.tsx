@@ -9,10 +9,17 @@ import { Icon } from '../components/Icon'
 
 type Sel = 'fav' | 'most' | 'recent' | string | null
 
+/** 2x2 collage of the first covers (single cover when fewer than 4). */
+function Mosaic({ tracks }: { tracks: Track[] }) {
+  if (tracks.length < 4) return <Art track={tracks[0] ?? null} size={120} />
+  return <div className="mosaic">{tracks.slice(0, 4).map((t) => <Art key={t.id} track={t} size={60} />)}</div>
+}
+
 export function Playlists() {
   const { playlists, favorites, stats, recent, set } = useStore()
   const tracks = useAllTracks()
-  const [sel, setSel] = useState<Sel>(null)
+  const sel = useStore((x) => x.playlistSel)
+  const setSel = (v: Sel): void => useStore.getState().set({ playlistSel: v })
   const [name, setName] = useState('')
   const [rename, setRename] = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState(false)
@@ -36,10 +43,10 @@ export function Playlists() {
     const cards: [Sel, string, Track[]][] = [['fav', 'Favorites', auto.fav], ['most', 'Most Played', auto.most], ['recent', 'Recently Played', auto.recent]]
     return (<><h1>Playlists</h1>
       <div className="grid">
-        {cards.map(([id, label, ts]) => <GlassSurface key={id} className="card" onClick={() => setSel(id)}>
-          <Art track={ts[0] ?? null} size={120} /><div className="title">{label}</div><div className="muted small">{ts.length === 1 ? '1 track' : `${ts.length} tracks`}</div></GlassSurface>)}
-        {playlists.map((p) => { const ts = pick(p.trackIds); return <GlassSurface key={p.id} className="card" onClick={() => setSel(p.id)}>
-          <Art track={ts[0] ?? null} size={120} /><div className="title">{p.name}</div><div className="muted small">{ts.length === 1 ? '1 track' : `${ts.length} tracks`}</div></GlassSurface> })}
+        {cards.map(([id, label, ts], n) => <GlassSurface key={id} className="card" style={{ ['--i' as string]: n }} onClick={() => setSel(id)}>
+          <Mosaic tracks={ts} /><div className="title">{label}</div><div className="muted small">{ts.length === 1 ? '1 track' : `${ts.length} tracks`}</div></GlassSurface>)}
+        {playlists.map((p, n) => { const ts = pick(p.trackIds); return <GlassSurface key={p.id} className="card" style={{ ['--i' as string]: n + 3 }} onClick={() => setSel(p.id)}>
+          <Mosaic tracks={ts} /><div className="title">{p.name}</div><div className="muted small">{ts.length === 1 ? '1 track' : `${ts.length} tracks`}</div></GlassSurface> })}
       </div>
       <h2>New playlist</h2>
       <div className="row-form"><input className="field" style={{ marginBottom: 0 }} placeholder="Playlist name" aria-label="Playlist name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn" onClick={create}>Create</button></div></>)
