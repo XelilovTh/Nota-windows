@@ -50,7 +50,7 @@ export function saveLyrics(id: number, l: Lyrics | null): void {
 }
 
 async function getJson(url: string): Promise<any> {
-  const r = await fetch(url, { headers: { 'Lrclib-Client': 'Nota Windows' } })
+  const r = await fetch(url, { headers: { 'Lrclib-Client': 'Nota Windows' }, signal: AbortSignal.timeout(8000) })
   if (!r.ok) throw new Error(String(r.status))
   return r.json()
 }

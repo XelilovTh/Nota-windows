@@ -5,6 +5,7 @@ import { useSleep } from '../state/sleep'
 import { Art } from './Art'
 import { GlassSurface, GlassDialog } from './Glass'
 import { LyricsPanel } from './LyricsPanel'
+import { Icon } from './Icon'
 import { fmt } from '../util'
 
 export function NowPlaying({ onClose }: { onClose: () => void }) {
@@ -19,7 +20,7 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
   return (
     <div className="np">
       {t.artworkUrl && <div className="np-bg" style={{ backgroundImage: `url(${t.artworkUrl})` }} />}
-      <button className="np-close" onClick={onClose}>⌄</button>
+      <button className="np-close" onClick={onClose} title="Close"><Icon name="down" size={28} /></button>
       <div className="np-left">
         <Art track={t} size={320} />
         <div className="np-title">{t.title}</div><div className="muted">{t.artist}</div>
@@ -27,9 +28,9 @@ export function NowPlaying({ onClose }: { onClose: () => void }) {
           <input type="range" min={0} max={1000} value={pct * 10} onChange={(e) => seek((+e.target.value / 1000) * s.durationMs)} />
           <span className="tnum small muted">{fmt(s.durationMs)}</span></div>
         <div className="controls">
-          <button onClick={() => toggleFavorite(t.id)}>{s.favorites.includes(t.id) ? '♥' : '♡'}</button>
-          <button onClick={prev}>⏮</button><button className="play" onClick={toggle}>{s.playing ? '⏸' : '▶'}</button><button onClick={() => next()}>⏭</button>
-          <button className={sleep.endsAt ? 'on' : ''} onClick={() => setSleepOpen(true)} title="Sleep timer">⏾{left ? ` ${left}m` : ''}</button>
+          <button onClick={() => toggleFavorite(t.id)}><Icon name={s.favorites.includes(t.id) ? 'heart' : 'heartO'} /></button>
+          <button onClick={prev}><Icon name="prev" size={24} /></button><button className="play" onClick={toggle}><Icon name={s.playing ? 'pause' : 'play'} size={26} /></button><button onClick={() => next()}><Icon name="next" size={24} /></button>
+          <button className={sleep.endsAt ? 'on' : ''} onClick={() => setSleepOpen(true)} title="Sleep timer"><Icon name="moon" />{left ? ` ${left}m` : ''}</button>
         </div>
       </div>
       <GlassSurface className="np-right">

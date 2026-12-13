@@ -11,12 +11,23 @@ function load(): void {
   if (!t) return
   audio.src = t.uri
   audio.play().catch(() => st().set({ playing: false }))
-  if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({
-      title: t.title, artist: t.artist, album: t.album,
-      artwork: t.artworkUrl ? [{ src: t.artworkUrl, sizes: '512x512', type: 'image/jpeg' }] : []
-    })
-  }
+  void publishMetadata(t)
+}
+
+let artBlob: string | null = null
+/** SMTC / media overlay only accepts http, data or blob artwork, so local covers are re-exposed as a blob URL. */
+async function publishMetadata(t: Track): Promise<void> {
+  if (!('mediaSession' in navigator)) return
+  const base = { title: t.title, artist: t.artist, album: t.album }
+  navigator.mediaSession.metadata = new MediaMetadata(base)
+  if (!t.artworkUrl) return
+  try {
+    const blob = await (await fetch(t.artworkUrl)).blob()
+    if (current(st())?.id !== t.id) return
+    if (artBlob) URL.revokeObjectURL(artBlob)
+    artBlob = URL.createObjectURL(blob)
+    navigator.mediaSession.metadata = new MediaMetadata({ ...base, artwork: [{ src: artBlob, sizes: '512x512', type: blob.type }] })
+  } catch { /* cover is optional */ }
 }
 
 export function playQueue(queue: Track[], index: number): void {

@@ -29,7 +29,9 @@ h1 { font-size: 28px; margin: 0 0 var(--section-gap); } h2 { font-size: 16px; ma
 .controls { display: flex; align-items: center; gap: 8px; } .controls button { font-size: 16px; padding: 6px 10px; border-radius: var(--radius-pill); opacity: .8; }
 .controls button.on { opacity: 1; background: var(--lens-fill); } .controls .play { font-size: 20px; background: var(--primary); color: var(--on-primary); opacity: 1; width: 40px; height: 40px; }
 .seek { display: flex; align-items: center; gap: 8px; width: 100%; max-width: 560px; } .seek input { flex: 1; }
-.pb-vol { display: flex; justify-content: flex-end; }
+.pb-vol { display: flex; justify-content: flex-end; align-items: center; gap: 8px; }
+svg { display: block; flex: none; }
+.controls button { display: grid; place-items: center; }
 input[type=range] { accent-color: var(--primary); }
 .field, select { background: var(--glass-subtle); border: 1px solid var(--border-highlight); border-radius: var(--radius); padding: 8px 12px; user-select: text; }
 .field { width: 100%; max-width: 420px; margin-bottom: var(--section-gap); } .row-form { display: flex; gap: var(--gap); margin: var(--gap) 0; }
@@ -49,6 +51,6 @@ input[type=range] { accent-color: var(--primary); }
 .np-right { display: flex; flex-direction: column; overflow: hidden; padding: var(--card-pad); }
 .tabs { display: flex; gap: var(--gap); margin-bottom: var(--gap); } .tabs button { padding: 6px 14px; border-radius: var(--radius-pill); color: var(--on-surface-variant); } .tabs .sel { background: var(--lens-fill); color: var(--on-surface); }
 .lyrics { display: flex; flex-direction: column; min-height: 0; flex: 1; } .ly-tools { display: flex; gap: var(--gap); align-items: center; margin-bottom: var(--gap); } .ly-tools button { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--glass-subtle); }
-.ly-body { overflow-y: auto; flex: 1; padding: 30vh 0; } .ly { font-size: 24px; font-weight: 600; padding: 8px 0; opacity: .35; cursor: pointer; transition: opacity .2s, transform .2s; transform-origin: left; }
+.ly-body { overflow-y: auto; overflow-x: hidden; flex: 1; padding: 30vh 0; } .ly { font-size: 24px; font-weight: 600; padding: 8px 0; opacity: .35; cursor: pointer; transition: opacity .2s, transform .2s; transform-origin: left; }
 .ly.on { opacity: 1; transform: scale(1.04); } .ly.past { opacity: .5; } .wd { opacity: .45; } .wd.on { opacity: 1; }
 .np .ly-body:has(.row) { padding: 0; }

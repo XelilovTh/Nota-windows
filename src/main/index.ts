@@ -1,12 +1,21 @@
-import { app, BrowserWindow, ipcMain, dialog, protocol, net, shell, globalShortcut } from 'electron'
-import { join } from 'path'
-import { pathToFileURL } from 'url'
-import { readFile, writeFile, mkdir } from 'fs/promises'
+import { app, BrowserWindow, ipcMain, dialog, protocol,  shell, globalShortcut } from 'electron'
+import { join, extname } from 'path'
+import { createReadStream } from 'fs'
+import { Readable } from 'stream'
+import { readFile, writeFile, mkdir, stat } from 'fs/promises'
 import { scanFolders } from './library'
 
 protocol.registerSchemesAsPrivileged([
-  { scheme: 'nota-file', privileges: { stream: true, supportFetchAPI: true, bypassCSP: true } }
+  { scheme: 'nota-file', privileges: { stream: true, supportFetchAPI: true, bypassCSP: true, corsEnabled: true } }
 ])
+
+// Smoke/QA runs use an isolated profile (seeded from the real store) so they never clash with a running instance.
+if (process.env['NOTA_SMOKE']) app.setPath('userData', join(process.env['NOTA_SMOKE'], 'profile'))
+
+const MIME: Record<string, string> = {
+  '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.ogg': 'audio/ogg',
+  '.opus': 'audio/ogg', '.wav': 'audio/wav', '.wma': 'audio/x-ms-wma', '.jpg': 'image/jpeg', '.png': 'image/png'
+}
 
 let win: BrowserWindow | null = null
 const storePath = (): string => join(app.getPath('userData'), 'store.json')
@@ -40,10 +49,24 @@ function createWindow(): void {
 }
 
 app.whenReady().then(() => {
-  // nota-file://<encoded absolute path> -> local file with Range support (seeking)
-  protocol.handle('nota-file', (req) => {
+  // nota-file://<encoded absolute path> -> local file with real HTTP Range support (needed for seeking)
+  protocol.handle('nota-file', async (req) => {
     const p = decodeURIComponent(new URL(req.url).pathname.slice(1))
-    return net.fetch(pathToFileURL(p).toString(), { headers: req.headers })
+    let size: number
+    try { size = (await stat(p)).size } catch { return new Response('Not found', { status: 404 }) }
+    const type = MIME[extname(p).toLowerCase()] ?? 'application/octet-stream'
+    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') ?? '')
+    const headers: Record<string, string> = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*' }
+    if (!m || (m[1] === '' && m[2] === '')) {
+      headers['Content-Length'] = String(size)
+      return new Response(Readable.toWeb(createReadStream(p)) as ReadableStream, { status: 200, headers })
+    }
+    const start = m[1] === '' ? Math.max(0, size - +m[2]) : +m[1]
+    const end = m[1] === '' || m[2] === '' ? size - 1 : Math.min(+m[2], size - 1)
+    if (start > end || start >= size) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } })
+    headers['Content-Range'] = `bytes ${start}-${end}/${size}`
+    headers['Content-Length'] = String(end - start + 1)
+    return new Response(Readable.toWeb(createReadStream(p, { start, end })) as ReadableStream, { status: 206, headers })
   })
 
   ipcMain.handle('store:get', readStore)
@@ -62,6 +85,7 @@ app.whenReady().then(() => {
   ipcMain.handle('app:version', () => app.getVersion())
 
   createWindow()
+  if (process.env['NOTA_SMOKE']) runSmoke()
 
   const send = (cmd: string) => () => win?.webContents.send('media', cmd)
   globalShortcut.register('MediaPlayPause', send('toggle'))
@@ -71,3 +95,19 @@ app.whenReady().then(() => {
 
 app.on('will-quit', () => globalShortcut.unregisterAll())
 app.on('window-all-closed', () => app.quit())
+
+// QA harness: NOTA_SMOKE=<outDir> runs UI steps from NOTA_STEPS (JSON [{js, wait, shot}]) and saves screenshots.
+async function runSmoke(): Promise<void> {
+  const out = process.env['NOTA_SMOKE'] as string
+  const steps: { js?: string; wait?: number; shot?: string }[] = JSON.parse(process.env['NOTA_STEPS'] || '[]')
+  const logs: string[] = []
+  win!.webContents.on('console-message', (_e, level, msg) => { if (level >= 2) logs.push(`[console ${level}] ${msg}`) })
+  await new Promise<void>((r) => win!.webContents.once('did-finish-load', () => r()))
+  for (const s of steps) {
+    if (s.js) { try { const r = await win!.webContents.executeJavaScript(s.js); if (r !== undefined) logs.push(`[js] ${JSON.stringify(r)}`) } catch (e) { logs.push(`[js error] ${e}`) } }
+    await new Promise((r) => setTimeout(r, s.wait ?? 600))
+    if (s.shot) await writeFile(join(out, s.shot), (await win!.webContents.capturePage()).toPNG())
+  }
+  await writeFile(join(out, 'log.txt'), logs.join('\n'))
+  app.quit()
+}

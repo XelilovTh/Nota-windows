@@ -4,6 +4,7 @@ import { Art } from './Art'
 import { GlassDialog } from './Glass'
 import { useStore, current, toggleFavorite, addToPlaylist } from '../state/store'
 import { playQueue, addToQueue } from '../state/player'
+import { Icon } from './Icon'
 import { fmt } from '../util'
 
 export function TrackList({ tracks }: { tracks: Track[] }) {
@@ -18,8 +19,8 @@ export function TrackList({ tracks }: { tracks: Track[] }) {
         <div key={t.id} className={`row ${cur?.id === t.id ? 'active' : ''}`} onDoubleClick={() => playQueue(tracks, i)}>
           <Art track={t} size={40} />
           <div className="grow"><div className="title">{t.title}</div><div className="muted small">{t.artist} · {t.album}</div></div>
-          <button className="icon" onClick={() => toggleFavorite(t.id)}>{fav.includes(t.id) ? '♥' : '♡'}</button>
-          <button className="icon" onClick={() => setMenu(t)}>⋯</button>
+          <button className="icon" onClick={() => toggleFavorite(t.id)}><Icon name={fav.includes(t.id) ? 'heart' : 'heartO'} size={18} /></button>
+          <button className="icon" onClick={() => setMenu(t)}><Icon name="more" size={18} /></button>
           <div className="muted small tnum">{fmt(t.durationMs)}</div>
         </div>
       ))}
