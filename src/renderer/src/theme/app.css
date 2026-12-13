@@ -188,7 +188,7 @@ input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.3); margin-to
 .pb-track { display: flex; align-items: center; gap: 14px; min-width: 0; }
 .pb-track .art { width: 58px; height: 58px; border-radius: 50%; box-shadow: 0 10px 22px -8px var(--accent); transition: transform .4s var(--spring); }
 .playerbar:hover .pb-track .art { transform: scale(1.06); }
-.pb-center { display: flex; flex-direction: column; align-items: center; gap: 2px; cursor: default; }
+.pb-center { display: flex; flex-direction: column; align-items: center; gap: 2px; }
 .controls { display: flex; align-items: center; gap: 8px; }
 .controls button { display: grid; place-items: center; width: 38px; height: 38px; border-radius: var(--radius-pill); opacity: .82; color: var(--on-surface); }
 .controls button:hover { opacity: 1; background: var(--fill-hover); } .controls button.on { opacity: 1; color: var(--accent); }
@@ -197,7 +197,7 @@ input[type=range]:hover::-webkit-slider-thumb { transform: scale(1.3); margin-to
 .controls .play.live { animation: pulse 2.4s ease-in-out infinite; }
 .controls .play.loading::after { content: ''; position: absolute; inset: -5px; border-radius: 50%; border: 2.5px solid transparent; border-top-color: var(--accent); border-right-color: var(--accent2); animation: spin .8s linear infinite; }
 .seek { display: flex; align-items: center; gap: 10px; width: 100%; max-width: 580px; } .seek input { flex: 1; }
-.pb-vol { display: flex; justify-content: flex-end; align-items: center; gap: 10px; cursor: default; } .pb-vol input { width: 110px; }
+.pb-vol { display: flex; justify-content: flex-end; align-items: center; gap: 10px; } .pb-vol input { width: 110px; }
 .sleep-btn { display: inline-flex; align-items: center; gap: 6px; min-width: 96px; justify-content: center; }
 .viz { width: 74px; height: 34px; opacity: .9; } .viz, .viz-big { transition: opacity .6s; } .viz.idle, .viz-big.idle { opacity: 0; }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from 'react'
-import { useStore, current, toggleFavorite, remember, persist, openAlbum, openArtist, freePlaylistName } from '../state/store'
+import { useStore, current, toggleFavorite, remember, persist, openAlbum, openArtist, freePlaylistName, downloadOffline, removeDownload } from '../state/store'
 import { toggle, next, prev, seek, jumpTo, setVolume, removeFromQueue, clearUpcoming, toggleMute, moveInQueue, saveQueueAsPlaylist } from '../state/player'
 import { useSleep } from '../state/sleep'
 import { Art } from './Art'
@@ -78,6 +78,13 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
         </div>
         <div className="controls row2">
           <button className={s.favorites.includes(t.id) ? 'on' : ''} aria-label={s.favorites.includes(t.id) ? 'Remove from favorites' : 'Add to favorites'} title="Favorite" onClick={() => { remember(t); toggleFavorite(t.id) }}><Icon name={s.favorites.includes(t.id) ? 'heart' : 'heartO'} /></button>
+          {t.isOnline && (
+            t.onlineId && t.onlineId in s.downloads
+              ? <button className="on" disabled aria-label={`Downloading ${s.downloads[t.onlineId]}%`} title={`Downloading ${s.downloads[t.onlineId]}%`}><span className="tnum small">{s.downloads[t.onlineId]}%</span></button>
+              : s.offline[t.id]
+                ? <button className="on" aria-label="Remove download" title="Available offline — click to remove" onClick={() => void removeDownload(t)}><Icon name="check2" /></button>
+                : <button aria-label="Download for offline" title="Download for offline" onClick={() => void downloadOffline(t)}><Icon name="download" /></button>
+          )}
           <button className={`sleep-btn ${sleepOn ? 'on' : ''}`} onClick={() => setSleepOpen(true)} title="Sleep timer" aria-label="Sleep timer"><Icon name="moon" /><span className="small">{sleepLabel}</span></button>
           <div className="np-vol"><button className="icon" aria-label={s.volume ? 'Mute' : 'Unmute'} title="Mute (M)" onClick={toggleMute}><Icon name={s.volume ? 'volume' : 'mute'} size={18} /></button><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
         </div>

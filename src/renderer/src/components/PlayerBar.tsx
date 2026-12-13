@@ -27,7 +27,7 @@ export function PlayerBar({ onOpen }: { onOpen: () => void }) {
         <Art track={t} size={58} vt={morph} />
         <div className="grow"><div className="title">{t?.title ?? 'Nothing playing'}</div><div className="muted small title">{s.buffering ? 'Loading…' : t?.artist ?? 'Pick a song to start'}</div></div>
       </div>
-      <div className="pb-center" data-nopen>
+      <div className="pb-center">
         <div className="controls">
           <button className={s.shuffle ? 'on' : ''} aria-label="Shuffle" aria-pressed={s.shuffle} title="Shuffle" onClick={() => { s.set({ shuffle: !s.shuffle }); void persist() }}><Icon name="shuffle" /></button>
           <button aria-label="Previous" title="Previous" onClick={prev}><Icon name="prev" size={22} /></button>
@@ -39,7 +39,7 @@ export function PlayerBar({ onOpen }: { onOpen: () => void }) {
           <Range label="Seek" min={0} max={1000} value={prog * 10} onChange={(v) => seek((v / 1000) * s.durationMs)} />
           <span className="tnum small muted">{fmt(s.durationMs)}</span></div>
       </div>
-      <div className="pb-vol" data-nopen><Visualizer bars={14} className="viz" /><button className="icon" aria-label={s.volume ? 'Mute' : 'Unmute'} title="Mute (M)" onClick={toggleMute}><Icon name={s.volume ? 'volume' : 'mute'} size={18} /></button><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
+      <div className="pb-vol"><Visualizer bars={14} className="viz" /><button className="icon" aria-label={s.volume ? 'Mute' : 'Unmute'} title="Mute (M)" onClick={toggleMute}><Icon name={s.volume ? 'volume' : 'mute'} size={18} /></button><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
     </GlassSurface>
   )
 }

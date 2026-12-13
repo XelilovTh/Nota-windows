@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
 
 interface Props { children: ReactNode; elevated?: boolean; subtle?: boolean; className?: string; style?: CSSProperties; onClick?: (e: React.MouseEvent) => void }
 
@@ -15,9 +16,10 @@ export function GlassDialog({ children, onClose }: { children: ReactNode; onClos
     document.addEventListener('keydown', h, true)
     return () => document.removeEventListener('keydown', h, true)
   }, [onClose])
-  return (
+  return createPortal(
     <div className="scrim" onClick={onClose} role="dialog" aria-modal="true">
       <GlassSurface elevated className="dialog"><div onClick={(e) => e.stopPropagation()}>{children}</div></GlassSurface>
-    </div>
+    </div>,
+    document.body
   )
 }
