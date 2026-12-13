@@ -1,9 +1,11 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from 'react'
 import type { Track } from '@shared/types'
 import { TrackList } from '../components/TrackList'
 import { Icon } from '../components/Icon'
 import { playQueue } from '../state/player'
 import { notify, shuffled } from '../state/store'
+import { EmptyState, SkeletonRows } from '../components/ui'
 
 const GENRES: [number, string][] = [
   [0, 'Top 100'], [132, 'Pop'], [116, 'Rap / Hip-Hop'], [152, 'Rock'], [113, 'Dance'], [165, 'R&B'], [85, 'Alternative'],
@@ -29,8 +31,8 @@ export function Charts() {
         <button className="btn-ghost" onClick={() => load(true)}>Refresh</button>
       </div></div>
     <div className="chips">{GENRES.map(([id, name]) => <button key={id} className={genre === id ? 'sel' : ''} onClick={() => setGenre(id)}>{name}</button>)}</div>
-    {state === 'loading' && <p className="muted pad">Loading…</p>}
-    {state === 'error' && <p className="muted pad">Charts are unavailable right now.</p>}
+    {state === 'loading' && <SkeletonRows n={8} />}
+    {state === 'error' && <EmptyState icon="chart" title="Charts are unavailable" hint="Check your connection and try again." action={<button className="btn" onClick={() => load(true)}><Icon name="refresh" size={16} />Retry</button>} />}
     {state === 'ok' && <TrackList tracks={tracks} ranked />}
   </>)
 }

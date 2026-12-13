@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from 'react'
 import { useStore, current, toggleFavorite, remember, persist } from '../state/store'
 import { toggle, next, prev, seek, jumpTo, setVolume, removeFromQueue, clearUpcoming } from '../state/player'
@@ -61,7 +62,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
           <button aria-label="Next" title="Next" onClick={() => next()}><Icon name="next" size={24} /></button>
           <button className={s.repeat !== 'off' ? 'on' : ''} aria-label={`Repeat: ${s.repeat}`} title={`Repeat: ${s.repeat}`} onClick={cycleRepeat}><Icon name={s.repeat === 'one' ? 'repeatOne' : 'repeat'} /></button>
         </div>
-        <div className="controls">
+        <div className="controls row2">
           <button className={s.favorites.includes(t.id) ? 'on' : ''} aria-label={s.favorites.includes(t.id) ? 'Remove from favorites' : 'Add to favorites'} title="Favorite" onClick={() => { remember(t); toggleFavorite(t.id) }}><Icon name={s.favorites.includes(t.id) ? 'heart' : 'heartO'} /></button>
           <button className={`sleep-btn ${sleepOn ? 'on' : ''}`} onClick={() => setSleepOpen(true)} title="Sleep timer" aria-label="Sleep timer"><Icon name="moon" /><span className="small">{sleepLabel}</span></button>
           <div className="np-vol"><Icon name="volume" size={18} /><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
@@ -80,10 +81,14 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
             </div>))}</div>)}
       </div>
       {sleepOpen && <GlassDialog onClose={() => setSleepOpen(false)}>
+        <button className="icon dialog-x" aria-label="Close" onClick={() => setSleepOpen(false)}><Icon name="close" size={18} /></button>
         <h2>Sleep timer</h2>
-        <div className="row-form wrap">{[5, 15, 30, 45, 60].map((m) => <button key={m} className="btn" onClick={() => { s.set({ stopAfterTrack: false }); sleep.set(m); setSleepOpen(false) }}>{m} min</button>)}
-          <button className="btn" onClick={() => { sleep.set(null); s.set({ stopAfterTrack: true }); setSleepOpen(false) }}>End of this track</button>
-          {sleepOn && <button className="btn-ghost" onClick={() => { sleep.set(null); s.set({ stopAfterTrack: false }); setSleepOpen(false) }}>Turn off</button>}</div>
+        <p className="muted small">{sleepOn ? `Active: ${sleepLabel}` : 'Pause the music after…'}</p>
+        <div className="opts">
+          {[5, 15, 30, 45, 60].map((m) => <button key={m} className={`opt ${left && !s.stopAfterTrack && sleep.endsAt && Math.abs(left - m) <= 1 ? 'on' : ''}`} onClick={() => { s.set({ stopAfterTrack: false }); sleep.set(m); setSleepOpen(false) }}>{m} min</button>)}
+          <button className={`opt ${s.stopAfterTrack ? 'on' : ''}`} onClick={() => { sleep.set(null); s.set({ stopAfterTrack: true }); setSleepOpen(false) }}>End of track</button>
+        </div>
+        {sleepOn && <button className="btn-ghost danger" onClick={() => { sleep.set(null); s.set({ stopAfterTrack: false }); setSleepOpen(false) }}>Turn off</button>}
       </GlassDialog>}
     </div>
   )

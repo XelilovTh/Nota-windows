@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { nativeImage } from 'electron'
 import { readFile } from 'fs/promises'
 

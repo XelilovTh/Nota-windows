@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect } from 'react'
 import { useStore, current, allTracks, snapshot, rescan } from './state/store'
 import { Toast } from './components/Toast'
@@ -12,11 +13,14 @@ import { Home, Library, Search, Settings } from './screens/Screens'
 import { Playlists } from './screens/Playlists'
 import { Charts } from './screens/Charts'
 import logo from './assets/icon.png'
+import { ACCENTS } from './theme/accents'
 
 const TABS = [
   ['home', 'Home', 'home', Home], ['charts', 'Charts', 'chart', Charts], ['playlists', 'Playlists', 'playlist', Playlists],
   ['search', 'Search', 'search', Search], ['library', 'Library', 'library', Library], ['settings', 'Settings', 'settings', Settings]
 ] as const
+
+
 
 const NAV_STEP = 48 // item height 44 + gap 4
 
@@ -32,7 +36,7 @@ export function App() {
   useEffect(() => {
     void (async () => {
       const d = (await window.nota.storeGet()) as Partial<ReturnType<typeof useStore.getState>>
-      const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], offlineLocation: 'app' as const, updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, trayOnClose: false, ...(d.settings ?? {}) }
+      const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], offlineLocation: 'app' as const, updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, trayOnClose: false, accent: 'auto', ...(d.settings ?? {}) }
       useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], online: d.online ?? {}, overrides: d.overrides ?? {}, offline: d.offline ?? {}, stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1 })
       applyVolume()
       window.nota.onScanProgress((n) => useStore.getState().set({ scanCount: n }))
@@ -85,10 +89,14 @@ export function App() {
     return () => mq.removeEventListener('change', apply)
   }, [themeMode])
 
-  // Accent colors follow the cover art; they cross-fade because --accent/--accent2 are registered properties.
+  // Accent colors follow the cover art (or a fixed palette chosen in Settings); they cross-fade because
+  // --accent/--accent2 are registered properties.
+  const accentPref = useStore((s) => s.settings.accent)
   useEffect(() => {
     let alive = true
     const root = document.documentElement.style
+    const fixed = ACCENTS.find((a) => a.id === accentPref)
+    if (fixed) { root.setProperty('--accent', fixed.c1); root.setProperty('--accent2', fixed.c2); return }
     if (!art) { root.removeProperty('--accent'); root.removeProperty('--accent2'); return }
     void window.nota.artColors(art).then((c) => {
       if (!alive) return
@@ -96,7 +104,7 @@ export function App() {
       else { root.removeProperty('--accent'); root.removeProperty('--accent2') }
     })
     return () => { alive = false }
-  }, [art])
+  }, [art, accentPref])
 
   // Cursor-following light on glass surfaces, rows and cards (one delegated listener, rAF-throttled).
   useEffect(() => {
@@ -136,12 +144,12 @@ export function App() {
             <span className="lens" style={{ transform: `translateY(${idx * NAV_STEP}px)` }} />
             {TABS.map(([id, label, icon]) => (
               <button key={id} className={`nav ${tab === id ? 'sel' : ''}`} aria-current={tab === id ? 'page' : undefined} onClick={() => setTab(id)}>
-                <Icon name={icon} size={22} />{label}
+                <Icon name={icon} size={22} /><span className="lbl">{label}</span>
               </button>
             ))}
           </nav>
           <div className="side-foot">
-            <button className="nav" onClick={() => setMini(true)} title="Mini player"><Icon name="mini" size={22} />Mini player</button>
+            <button className="nav" onClick={() => setMini(true)} title="Mini player"><Icon name="mini" size={22} /><span className="lbl">Mini player</span></button>
           </div>
         </aside>
         <main className="content"><div className="screen" key={tab}><Screen /></div></main>

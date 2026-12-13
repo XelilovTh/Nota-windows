@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react'
 import { createPortal } from 'react-dom'
 import { Icon } from './Icon'
@@ -117,5 +118,30 @@ export function LensDefs() {
         <feDisplacementMap in="SourceGraphic" in2="soft" scale="18" xChannelSelector="R" yChannelSelector="G" />
       </filter>
     </svg>
+  )
+}
+
+/* ---------- Empty state: a glowing icon disc, a title, a hint and an optional action ---------- */
+export function EmptyState({ icon, title, hint, action }: { icon: string; title: string; hint?: string; action?: ReactNode }) {
+  return (
+    <div className="empty2">
+      <div className="empty2-disc"><Icon name={icon} size={30} /></div>
+      <div className="empty2-title">{title}</div>
+      {hint && <div className="muted empty2-hint">{hint}</div>}
+      {action && <div className="row-form" style={{ justifyContent: 'center' }}>{action}</div>}
+    </div>
+  )
+}
+
+/** Placeholder rows with the same geometry as TrackList rows, so nothing jumps when results arrive. */
+export function SkeletonRows({ n = 6 }: { n?: number }) {
+  return (
+    <div aria-hidden>
+      {Array.from({ length: n }, (_, i) => (
+        <div key={i} className="skel-row" style={{ opacity: 1 - i * 0.13 }}>
+          <span className="skel-art" /><span className="skel-lines"><i style={{ width: `${55 - (i % 3) * 8}%` }} /><i style={{ width: `${30 + (i % 2) * 10}%` }} /></span>
+        </div>
+      ))}
+    </div>
   )
 }

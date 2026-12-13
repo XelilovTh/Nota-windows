@@ -6,7 +6,7 @@
 
 :root {
   --accent: #9aa4ff; --accent2: #c39bff;
-  transition: --accent 1.4s ease, --accent2 1.4s ease;
+  transition: --accent .8s ease, --accent2 .8s ease;
 
   --primary: #ffffff; --on-primary: #0a0a0a;
   --bg: #0a0a0c; --bg-veil: rgba(10, 10, 14, .66); --np-veil: rgba(9, 9, 13, .985);
@@ -26,6 +26,7 @@
   --track: rgba(255, 255, 255, .16); --ly-dim: .35; --focus: rgba(255, 255, 255, .85);
   --amb-a: .34; --amb-base: rgba(10, 10, 14, .0);
 
+  --eyebrow: var(--accent); --pop-bg: rgba(26, 26, 33, .9);
   --screen-pad: 24px; --gap: 8px; --section-gap: 18px; --card-pad: 16px; --row-pad: 8px;
   --radius-xs: 8px; --radius-sm: 12px; --radius: 18px; --radius-lg: 26px; --radius-pill: 999px;
   --sidebar-w: 236px; --player-bar-h: 92px; --titlebar-h: 40px;
@@ -45,7 +46,7 @@
   --container: #f0f0f4; --container-high: #e8e8ee; --container-highest: #dedee6;
   --error: #d93025;
 
-  --glass-tint: rgba(255, 255, 255, .55); --glass-elevated: rgba(255, 255, 255, .86); --glass-subtle: rgba(255, 255, 255, .34);
+  --glass-tint: rgba(255, 255, 255, .55); --glass-elevated: rgba(255, 255, 255, .6); --glass-subtle: rgba(255, 255, 255, .34);
   --sheet-scrim: rgba(20, 20, 30, .28);
   --rim-a: rgba(255, 255, 255, .95); --rim-b: rgba(0, 0, 0, .10);
   --sheen-top: rgba(255, 255, 255, .8); --spot: rgba(255, 255, 255, .75);
@@ -54,4 +55,5 @@
   --fill: rgba(20, 20, 50, .055); --fill-hover: rgba(20, 20, 50, .10); --line: rgba(20, 20, 50, .08);
   --track: rgba(0, 0, 0, .14); --ly-dim: .55; --focus: rgba(0, 0, 0, .8);
   --amb-a: .26;
+  --eyebrow: color-mix(in oklab, var(--accent) 52%, #000); --pop-bg: rgba(255, 255, 255, .93);
 }

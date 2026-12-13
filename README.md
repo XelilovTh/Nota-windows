@@ -28,3 +28,16 @@ installer and creates the GitHub Release. The installer is not code-signed, so W
 ## QA
 `scripts/qa.sh '<steps json>'` launches the built app with an isolated profile, runs UI steps and saves screenshots
 (see `NOTA_SMOKE` in `src/main/index.ts`).
+
+## License
+Nota for Windows is free software: you can redistribute it and/or modify it under the terms of the GNU General Public
+License as published by the Free Software Foundation, either version 3 of the License, or (at your option) any later
+version (see `LICENSE`). It is distributed in the hope that it will be useful, but WITHOUT ANY WARRANTY.
+
+- **Source code:** every released installer corresponds to a tag of this repository, which contains the complete source.
+- **Third-party components:** `THIRD_PARTY_NOTICES.txt` (also shown in Settings > About > Open-source licenses) lists every
+  bundled library with its license: all are MIT, BSD, ISC, Apache-2.0 or public domain, which are compatible with the GPL-3.0.
+  Electron/Chromium licenses are installed next to `Nota.exe`; yt-dlp is bundled as a separate program (Unlicense).
+- **Online services** (YouTube, Deezer, LRCLIB, translation providers, Gemini/Groq with your own key) are not part of Nota
+  and are used under their own terms. Nota is not affiliated with or endorsed by any of them, and does not host media.
+- Regenerate the notices after changing dependencies: `npm run notices`.

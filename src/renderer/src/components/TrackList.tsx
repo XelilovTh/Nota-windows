@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useRef, useState } from 'react'
 import type { Track } from '@shared/types'
 import { Art } from './Art'
@@ -6,6 +7,7 @@ import { EqBars } from './ui'
 import { TrackMenu } from './TrackMenu'
 import { useStore, current, toggleFavorite, remember } from '../state/store'
 import { playQueue } from '../state/player'
+import { EmptyState } from './ui'
 import { fmt } from '../util'
 
 let hoverTimer: ReturnType<typeof setTimeout> | undefined
@@ -18,7 +20,7 @@ export function TrackList({ tracks, onRemove, ranked }: { tracks: Track[]; onRem
   const downloads = useStore((s) => s.downloads)
   const [menu, setMenu] = useState<{ track: Track; anchor: DOMRect } | null>(null)
   const refs = useRef<Record<number, HTMLButtonElement | null>>({})
-  if (!tracks.length) return <p className="muted pad">Nothing here yet.</p>
+  if (!tracks.length) return <EmptyState icon="note" title="Nothing here yet" hint="Songs you add will show up in this list." />
   return (
     <div className="list">
       {tracks.map((t, i) => {
@@ -31,6 +33,7 @@ export function TrackList({ tracks, onRemove, ranked }: { tracks: Track[]; onRem
             <span className="artwrap">
               <Art track={t} size={44} />
               {active && <EqBars paused={!playing} />}
+              <button className="rowplay" aria-label={`Play ${t.title}`} title="Play" onClick={(e) => { e.stopPropagation(); playQueue(tracks, i) }}><Icon name="play" size={20} /></button>
             </span>
             <div className="grow"><div className="title">{t.title}</div><div className="muted small">{t.artist} · {t.album}</div></div>
             {t.isOnline && (t.onlineId && t.onlineId in downloads ? <span className="muted small tnum">{downloads[t.onlineId]}%</span> : offline[t.id] ? <span className="badge" title="Available offline">Offline</span> : <span className="badge">Online</span>)}

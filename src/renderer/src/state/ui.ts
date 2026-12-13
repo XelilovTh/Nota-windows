@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { flushSync } from 'react-dom'
 import { useStore } from './store'
 

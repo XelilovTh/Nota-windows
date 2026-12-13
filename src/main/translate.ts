@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** Free online translation chain (no Gemini quota): Google gtx -> Lingva -> MyMemory. Lines are batched and throttled. */
 const LANG: Record<string, string> = { English: 'en', Russian: 'ru', Azerbaijani: 'az', Turkish: 'tr' }
 export const TARGET_LANGUAGES = Object.keys(LANG)

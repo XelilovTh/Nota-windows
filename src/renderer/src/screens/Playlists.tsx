@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useMemo, useState } from 'react'
 import type { Track } from '@shared/types'
 import { useStore, persist, useAllTracks, shuffled, notify } from '../state/store'
@@ -7,11 +8,13 @@ import { GlassDialog } from '../components/Glass'
 import { Card } from '../components/Card'
 import { Art } from '../components/Art'
 import { Icon } from '../components/Icon'
+import { EmptyState } from '../components/ui'
 
 type Sel = 'fav' | 'most' | 'recent' | string | null
 
 /** 2x2 collage of the first covers (single cover when fewer than 4). */
-function Mosaic({ tracks }: { tracks: Track[] }) {
+function Mosaic({ tracks, name }: { tracks: Track[]; name?: string }) {
+  if (!tracks.length && name) return <Art track={{ id: 0, uri: '', title: name, artist: 'playlist', album: '', durationMs: 0, folder: '', isOnline: false, onlineId: null, artworkUrl: null }} size={120} />
   if (tracks.length < 4) return <Art track={tracks[0] ?? null} size={120} />
   return <div className="mosaic">{tracks.slice(0, 4).map((t) => <Art key={t.id} track={t} size={60} />)}</div>
 }
@@ -45,7 +48,7 @@ export function Playlists() {
     return (<><h1>Playlists</h1>
       <div className="grid">
         {cards.map(([id, label, ts], n) => <Card key={id} index={n} cover={<Mosaic tracks={ts} />} title={label} subtitle={ts.length === 1 ? '1 track' : `${ts.length} tracks`} onOpen={() => setSel(id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} />)}
-        {playlists.map((pl, n) => { const ts = pick(pl.trackIds); return <Card key={pl.id} index={n + 3} cover={<Mosaic tracks={ts} />} title={pl.name} subtitle={ts.length === 1 ? '1 track' : `${ts.length} tracks`} onOpen={() => setSel(pl.id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} /> })}
+        {playlists.map((pl, n) => { const ts = pick(pl.trackIds); return <Card key={pl.id} index={n + 3} cover={<Mosaic tracks={ts} name={pl.name} />} title={pl.name} subtitle={ts.length === 1 ? '1 track' : `${ts.length} tracks`} onOpen={() => setSel(pl.id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} /> })}
       </div>
       <h2>New playlist</h2>
       <div className="row-form"><input className="field" style={{ marginBottom: 0 }} placeholder="Playlist name" aria-label="Playlist name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn" onClick={create}>Create</button></div></>)
@@ -63,14 +66,23 @@ export function Playlists() {
   const removeFrom = (id: number) => { set({ playlists: playlists.map((p) => (p.id === sel ? { ...p, trackIds: p.trackIds.filter((x) => x !== id) } : p)) }); void persist() }
 
   return (<>
-    <button className="btn-ghost" onClick={() => setSel(null)}>← Playlists</button>
-    <div className="head"><h1>{title}</h1>
-      <div className="row-form">
-        <button className="btn" disabled={!list.length} onClick={() => playQueue(list, 0)}><Icon name="play" size={16} /> Play</button>
-        <button className="btn-ghost" disabled={!list.length} onClick={() => playQueue(shuffled(list), 0)}><Icon name="shuffle" size={16} /> Shuffle</button>
-        {custom && <><button className="btn-ghost" onClick={() => setRename(custom.name)}>Rename</button><button className="btn-ghost danger" onClick={() => setConfirmDel(true)}>Delete</button></>}
-      </div></div>
-    <TrackList tracks={list} onRemove={custom ? removeFrom : undefined} />
+    <button className="btn-ghost" onClick={() => setSel(null)}><Icon name="down" size={16} style={{ transform: 'rotate(90deg)' }} />Playlists</button>
+    <div className="detail">
+      <div className="cover"><Mosaic tracks={list} name={custom?.name ?? title} /></div>
+      <div className="grow">
+        <div className="eyebrow">{custom ? 'Playlist' : 'Smart playlist'}</div>
+        <h1 className="title">{title}</h1>
+        <div className="muted">{list.length === 1 ? '1 track' : `${list.length} tracks`}</div>
+        <div className="row-form wrap">
+          {list.length > 0 && <button className="btn" onClick={() => playQueue(list, 0)}><Icon name="play" size={16} /> Play</button>}
+          {list.length > 0 && <button className="btn-ghost" onClick={() => playQueue(shuffled(list), 0)}><Icon name="shuffle" size={16} /> Shuffle</button>}
+          {custom && <><button className="btn-ghost" onClick={() => setRename(custom.name)}>Rename</button><button className="btn-ghost danger" onClick={() => setConfirmDel(true)}>Delete</button></>}
+        </div>
+      </div>
+    </div>
+    {!list.length && <EmptyState icon="playlist" title={custom ? 'This playlist is empty' : 'Nothing here yet'} hint={custom ? 'Add songs from any list with the ⋯ menu, or start with the charts.' : sel === 'fav' ? 'Tap the heart on a song to keep it here.' : 'Play some music and it will appear here.'}
+      action={<button className="btn" onClick={() => useStore.getState().set({ tab: 'charts' })}>Browse charts</button>} />}
+    {list.length > 0 && <TrackList tracks={list} onRemove={custom ? removeFrom : undefined} />}
     {rename !== null && custom && <GlassDialog onClose={() => setRename(null)}>
       <h2>Rename playlist</h2><input className="field" aria-label="Playlist name" autoFocus maxLength={60} value={rename} onChange={(e) => setRename(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') doRename() }} />
       <div className="row-form"><button className="btn" onClick={doRename}>Save</button><button className="btn-ghost" onClick={() => setRename(null)}>Cancel</button></div></GlassDialog>}

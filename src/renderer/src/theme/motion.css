@@ -19,3 +19,6 @@
 @keyframes spin { to { transform: rotate(360deg); } }
 @keyframes glowAway { to { opacity: 0; transform: translateY(-80px) scale(1.2); } }
 @keyframes parallaxArt { to { transform: translateY(34px) scale(.92); opacity: .55; } }
+@keyframes riseIn { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+@keyframes fadeOutQuick { to { opacity: 0; } }
+@keyframes shimmerPulse { 0%, 100% { opacity: .55; } 50% { opacity: 1; } }

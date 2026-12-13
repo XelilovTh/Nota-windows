@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 /** Pure LRC helpers (no Electron imports so they can be unit-tested). */
 const ts = (sec: number): string => {
   const cs = Math.max(0, Math.round(sec * 100))

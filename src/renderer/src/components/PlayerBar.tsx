@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useStore, current, persist } from '../state/store'
 import { toggle, next, prev, seek, setVolume } from '../state/player'
 import { GlassSurface } from './Glass'

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { app, safeStorage } from 'electron'
 import { join, extname } from 'path'
 import { readFile, writeFile, mkdir, stat } from 'fs/promises'

@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { app, BrowserWindow, ipcMain, dialog, protocol, screen, shell, Tray, Menu, nativeImage, Notification } from 'electron'
 import { join, extname } from 'path'
 import { readFile, writeFile, mkdir, stat, unlink, rename, readdir } from 'fs/promises'
@@ -213,6 +214,12 @@ app.whenReady().then(() => {
   ipcMain.handle('cache:stats', cacheStats)
   ipcMain.handle('cache:clear', async () => { await clearCache() })
   ipcMain.on('cache:limit', (_e, mb: number) => setCacheLimitMb(Number(mb) || 0))
+  // GPL text + third-party notices, shown in Settings > About (shipped next to the app in resources/).
+  ipcMain.handle('legal:get', async () => {
+    const dir = app.isPackaged ? process.resourcesPath : app.getAppPath()
+    const read = (f: string): Promise<string> => readFile(join(dir, f), 'utf8').catch(() => `(${f} not found)`)
+    return { license: await read('LICENSE'), notices: await read('THIRD_PARTY_NOTICES.txt') }
+  })
   ipcMain.handle('art:colors', (_e, url: string) => artColors(url))
   ipcMain.handle('translate:lines', (_e, lines: string[], language: string) => translateLines(lines, language))
   ipcMain.handle('translate:languages', () => TARGET_LANGUAGES)
@@ -289,11 +296,23 @@ app.on('window-all-closed', () => app.quit())
 // QA harness: NOTA_SMOKE=<outDir> runs UI steps from NOTA_STEPS (JSON [{js, wait, shot}]) and saves screenshots.
 async function runSmoke(): Promise<void> {
   const out = process.env['NOTA_SMOKE'] as string
-  const steps: { js?: string; wait?: number; shot?: string }[] = JSON.parse(process.env['NOTA_STEPS'] || '[]')
+  const steps: { js?: string; wait?: number; shot?: string; move?: [number, number]; click?: [number, number]; key?: string }[] = JSON.parse(process.env['NOTA_STEPS'] || '[]')
   const logs: string[] = []
   win!.webContents.on('console-message', (_e, level, msg) => { if (level >= 2) logs.push(`[console ${level}] ${msg}`) })
   await new Promise<void>((r) => win!.webContents.once('did-finish-load', () => r()))
+  // QA: NOTA_SIZE=WxH resizes the window (e.g. 900x600 to check the smallest layout).
+  const sz = /^(\d+)x(\d+)$/.exec(process.env['NOTA_SIZE'] ?? '')
+  if (sz) { win!.setMinimumSize(300, 200); win!.setSize(+sz[1], +sz[2]) }
   for (const s of steps) {
+    // Real input events (trigger :hover / :focus-visible / click like a user; they bypass the OS drag-region hit test).
+    const wc = win!.webContents
+    if (s.move) wc.sendInputEvent({ type: 'mouseMove', x: s.move[0], y: s.move[1] })
+    if (s.click) {
+      wc.sendInputEvent({ type: 'mouseMove', x: s.click[0], y: s.click[1] })
+      wc.sendInputEvent({ type: 'mouseDown', x: s.click[0], y: s.click[1], button: 'left', clickCount: 1 })
+      wc.sendInputEvent({ type: 'mouseUp', x: s.click[0], y: s.click[1], button: 'left', clickCount: 1 })
+    }
+    if (s.key) { wc.sendInputEvent({ type: 'keyDown', keyCode: s.key }); wc.sendInputEvent({ type: 'keyUp', keyCode: s.key }) }
     if (s.js) { try { const r = await win!.webContents.executeJavaScript(s.js); if (r !== undefined) logs.push(`[js] ${JSON.stringify(r)}`) } catch (e) { logs.push(`[js error] ${e}`) } }
     await new Promise((r) => setTimeout(r, s.wait ?? 600))
     if (s.shot) await writeFile(join(out, s.shot), (await win!.webContents.capturePage()).toPNG())

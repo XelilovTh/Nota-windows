@@ -1,13 +1,15 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useMemo, useState } from 'react'
 import type { Track } from '@shared/types'
-import { useStore, persist, notify, useAllTracks, addFolders, removeFolder, rescan, type ThemeMode } from '../state/store'
+import { useStore, persist, notify, useAllTracks, addFolders, removeFolder, rescan, shuffled, type ThemeMode } from '../state/store'
 import { playQueue, toggle } from '../state/player'
 import { TrackList } from '../components/TrackList'
 import { GlassDialog } from '../components/Glass'
 import { Card } from '../components/Card'
 import { Art } from '../components/Art'
 import { Icon } from '../components/Icon'
-import { Range, Segmented, Select, Setting, Switch } from '../components/ui'
+import { EmptyState, Range, Segmented, Select, Setting, Switch, SkeletonRows } from '../components/ui'
+import { ACCENTS } from '../theme/accents'
 
 const plural = (n: number, one: string, many = one + 's'): string => `${n} ${n === 1 ? one : many}`
 
@@ -15,7 +17,7 @@ const plural = (n: number, one: string, many = one + 's'): string => `${n} ${n =
 function EmptyLibrary() {
   const { tracks, settings, scanning, scanCount } = useStore()
   if (tracks.length) return null
-  if (scanning) return <div><p className="muted pad">Scanning your music… {scanCount ? `${plural(scanCount, 'song')} found` : ''}</p>{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ opacity: 1 - i * 0.2 }} />)}</div>
+  if (scanning) return <div><p className="muted pad">Scanning your music… {scanCount ? `${plural(scanCount, 'song')} found` : ''}</p><SkeletonRows n={4} /></div>
   return (
     <div className="empty">
       <svg className="vinyl" viewBox="0 0 100 100" aria-hidden><circle cx="50" cy="50" r="48" fill="var(--container-high)" /><circle cx="50" cy="50" r="40" fill="none" stroke="var(--control-border)" strokeWidth="1.2" /><circle cx="50" cy="50" r="31" fill="none" stroke="var(--control-border)" strokeWidth="1.2" /><circle cx="50" cy="50" r="22" fill="none" stroke="var(--control-border)" strokeWidth="1.2" /><circle cx="50" cy="50" r="14" fill="var(--accent)" /><circle cx="50" cy="50" r="3" fill="var(--bg)" /></svg>
@@ -69,7 +71,26 @@ export function Library() {
       {view === 'songs' && <TrackList tracks={sorted} />}
       {view !== 'songs' && open === null && <div className="grid">{groups.map((g, i) => (
         <Card key={g.key} index={i} cover={<Art track={g.tracks[0]} size={170} />} title={g.label} subtitle={plural(g.tracks.length, 'track')} onOpen={() => setOpen(g.key)} onPlay={() => playQueue(g.tracks, 0)} />))}</div>}
-      {view !== 'songs' && open !== null && <><button className="btn-ghost" onClick={() => setOpen(null)}><Icon name="down" size={16} style={{ transform: 'rotate(90deg)' }} />Back</button><h2>{groups.find((g) => g.key === open)?.label}</h2><TrackList tracks={groups.find((g) => g.key === open)?.tracks ?? []} /></>}
+      {view !== 'songs' && open !== null && (() => {
+        const g = groups.find((x) => x.key === open)
+        if (!g) return null
+        return <>
+          <button className="btn-ghost" onClick={() => setOpen(null)}><Icon name="down" size={16} style={{ transform: 'rotate(90deg)' }} />Back</button>
+          <div className="detail">
+            <div className="cover"><Art track={g.tracks[0]} size={190} /></div>
+            <div className="grow">
+              <div className="eyebrow">{view === 'albums' ? 'Album' : 'Folder'}</div>
+              <h1 className="title">{g.label}</h1>
+              <div className="muted">{plural(g.tracks.length, 'track')}</div>
+              <div className="row-form">
+                <button className="btn" onClick={() => playQueue(g.tracks, 0)}><Icon name="play" size={18} />Play</button>
+                <button className="btn-ghost" onClick={() => playQueue(shuffled(g.tracks), 0)}><Icon name="shuffle" size={16} />Shuffle</button>
+              </div>
+            </div>
+          </div>
+          <TrackList tracks={g.tracks} />
+        </>
+      })()}
     </>}
   </>)
 }
@@ -106,9 +127,21 @@ export function Home() {
         </div>
       </div>
     )}
+    {!hero && tracks.length === 0 && charts.length > 0 && (
+      <div className="hero" style={{ ['--art' as string]: charts[0].artworkUrl ? `url("${charts[0].artworkUrl}")` : 'none' }}>
+        <Art track={charts[0]} size={132} />
+        <div className="grow">
+          <div className="eyebrow">Trending now</div>
+          <h3 className="title">{charts[0].title}</h3>
+          <div className="muted">{charts[0].artist}</div>
+          <div className="row-form"><button className="btn" onClick={() => playQueue(charts, 0)}><Icon name="play" size={18} />Play the charts</button>
+            <button className="btn-ghost" onClick={() => useStore.getState().set({ tab: 'search' })}><Icon name="search" size={16} />Search music</button></div>
+        </div>
+      </div>
+    )}
     <h2>Your music</h2>
     <div className="quick">
-      {([['fav', 'Favorites', 'heart', plural(favCount, 'song')], ['most', 'Most played', 'chart', plural(mostCount, 'song')], ['recent', 'Recently played', 'refresh', plural(recent.length, 'song')]] as const).map(([id, label, icon, sub], n) => (
+      {([['fav', 'Favorites', 'heart', favCount ? plural(favCount, 'song') : 'Tap ♥ on any song'], ['most', 'Most played', 'chart', plural(mostCount, 'song')], ['recent', 'Recently played', 'refresh', plural(recent.length, 'song')]] as const).map(([id, label, icon, sub], n) => (
         <div key={id} className="tile" role="button" tabIndex={0} style={{ ['--i' as string]: n }} onClick={() => go(id)} onKeyDown={(e) => { if (e.key === 'Enter') go(id) }}>
           <span className="ico"><Icon name={icon} size={22} /></span><div><div>{label}</div><div className="muted small">{sub}</div></div>
         </div>))}
@@ -149,12 +182,12 @@ export function Search() {
     <div className="searchbox"><Icon name="search" size={20} />
       <input className="field" aria-label="Search" placeholder={mode === 'device' ? 'Search your device…' : 'Search songs online and press Enter…'} value={q}
         onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => mode === 'online' && e.key === 'Enter' && runOnline()} autoFocus /></div>
-    {mode === 'device' && (q.trim() && !local.length ? <p className="muted pad">No songs match “{q.trim()}”.</p> : <TrackList tracks={local} />)}
-    {mode === 'online' && (busy ? <div>{[0, 1, 2, 3, 4].map((i) => <div key={i} className="skeleton" style={{ opacity: 1 - i * 0.16 }} />)}</div>
-      : !searched ? <p className="muted pad">Type a song or artist and press Enter.</p>
+    {mode === 'device' && (q.trim() ? (local.length ? <TrackList tracks={local} /> : <EmptyState icon="search" title={`No songs match “${q.trim()}”`} hint="Try the Online tab to search millions of songs." action={<button className="btn" onClick={() => setMode('online')}>Search online</button>} />) : <EmptyState icon="search" title="Search your music" hint="Find songs by title, artist or album." />)}
+    {mode === 'online' && (busy ? <SkeletonRows n={7} />
+      : !searched ? <EmptyState icon="sparkle" title="Search the whole internet" hint="Type a song or artist and press Enter. Results stream instantly." />
       : <>
           {q.trim() !== searched && <p className="muted small pad">Showing results for “{searched}”. Press Enter to search for “{q.trim()}”.</p>}
-          {results.length ? <TrackList tracks={results} /> : <p className="muted pad">No results for “{searched}”.</p>}
+          {results.length ? <TrackList tracks={results} /> : <EmptyState icon="search" title={`No results for “${searched}”`} hint="Check the spelling or try fewer words." />}
         </>)}
   </>)
 }
@@ -166,6 +199,13 @@ export function Settings() {
   return (<><h1>Settings</h1>
     <h2>Appearance</h2>
     <Setting title="Theme" desc="Follow Windows or pick one."><Select label="Theme" value={settings.themeMode} onChange={(v) => save({ themeMode: v as ThemeMode })} options={[['system', 'System'], ['dark', 'Dark'], ['light', 'Light']]} /></Setting>
+
+    <Setting title="Accent colour" desc="Follow the album art, or pick a fixed colour scheme.">
+      <div className="swatches" role="radiogroup" aria-label="Accent colour">
+        <button role="radio" aria-checked={settings.accent === 'auto'} className={`swatch auto ${settings.accent === 'auto' ? 'on' : ''}`} title="Auto (from album art)" onClick={() => save({ accent: 'auto' })}>Auto</button>
+        {ACCENTS.map((a) => <button key={a.id} role="radio" aria-checked={settings.accent === a.id} aria-label={a.name} title={a.name} className={`swatch ${settings.accent === a.id ? 'on' : ''}`} style={{ background: `linear-gradient(135deg, ${a.c1}, ${a.c2})` }} onClick={() => save({ accent: a.id })} />)}
+      </div>
+    </Setting>
 
     <h2>Library</h2>
     {!settings.folders.length && <p className="muted small">No music folders yet.</p>}
@@ -235,6 +275,7 @@ function About() {
   const [version, setVersion] = useState('')
   const [open, setOpen] = useState(false)
   const [checking, setChecking] = useState(false)
+  const [legal, setLegal] = useState(false)
   useEffect(() => { void window.nota.version().then(setVersion) }, [])
   const check = async (): Promise<void> => {
     setChecking(true)
@@ -252,9 +293,28 @@ function About() {
       <button className="btn-ghost" onClick={() => setOpen(true)}>Send feedback</button>
       <button className="btn-ghost" onClick={async () => window.nota.openExternal(await window.nota.privacyUrl())}>Privacy policy</button>
     </div>
+    <div className="row-form">
+      <button className="btn-ghost" onClick={() => setLegal(true)}>Open-source licenses</button>
+      <button className="btn-ghost" onClick={() => window.nota.openExternal('https://github.com/XelilovTh/Nota-windows')}>Source code</button>
+    </div>
     <Setting title="Check for updates on startup" desc="Contacts GitHub; sends no identifiers."><Switch label="Check for updates on startup" checked={settings.updateCheck} onChange={(v) => { set({ settings: { ...settings, updateCheck: v } }); void persist() }} /></Setting>
     {open && <Feedback onClose={() => setOpen(false)} version={version} />}
+    {legal && <Licenses onClose={() => setLegal(false)} />}
   </>)
+}
+
+/** GPL text and the third-party notices, as required when distributing GPL software. */
+function Licenses({ onClose }: { onClose: () => void }) {
+  const [doc, setDoc] = useState<'notices' | 'license'>('notices')
+  const [text, setText] = useState<{ license: string; notices: string } | null>(null)
+  useEffect(() => { void window.nota.legal().then(setText) }, [])
+  return (<GlassDialog onClose={onClose}>
+    <button className="icon dialog-x" aria-label="Close" onClick={onClose}><Icon name="close" size={18} /></button>
+    <h2>Open-source licenses</h2>
+    <p className="muted small">Nota is free software under the GNU GPL v3 or later. It includes the components below, each under its own license.</p>
+    <Segmented value={doc} onChange={setDoc} options={[['notices', 'Third-party'], ['license', 'Nota (GPL-3.0)']]} />
+    <pre className="legal">{text ? text[doc] : 'Loading…'}</pre>
+  </GlassDialog>)
 }
 
 function Feedback({ onClose, version }: { onClose: () => void; version: string }) {

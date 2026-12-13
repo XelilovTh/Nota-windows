@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useMemo } from 'react'
 import { create } from 'zustand'
 import type { Track } from '@shared/types'
@@ -5,7 +6,7 @@ import type { Track } from '@shared/types'
 export type Repeat = 'off' | 'all' | 'one'
 export type TabId = 'home' | 'charts' | 'playlists' | 'search' | 'library' | 'settings'
 export type ThemeMode = 'system' | 'light' | 'dark'
-export interface Settings { themeMode: ThemeMode; hideShortTracks: boolean; folders: string[]; offlineLocation: 'app' | 'music'; updateCheck: boolean; crossfadeSec: number; streamCacheMb: number; trayOnClose: boolean }
+export interface Settings { themeMode: ThemeMode; hideShortTracks: boolean; folders: string[]; offlineLocation: 'app' | 'music'; updateCheck: boolean; crossfadeSec: number; streamCacheMb: number; trayOnClose: boolean; accent: string }
 export interface Playlist { id: string; name: string; trackIds: number[] }
 
 interface State {
@@ -53,7 +54,7 @@ interface State {
 
 export const useStore = create<State>((set) => ({
   tracks: [],
-  settings: { themeMode: 'system', hideShortTracks: true, folders: [], offlineLocation: 'app', updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, trayOnClose: false },
+  settings: { themeMode: 'system', hideShortTracks: true, folders: [], offlineLocation: 'app', updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, trayOnClose: false, accent: 'auto' },
   favorites: [],
   playlists: [],
   queue: [],

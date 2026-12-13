@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { contextBridge, ipcRenderer } from 'electron'
 import type { Track } from '../shared/types'
 
@@ -32,6 +33,7 @@ const api = {
   cacheStats: (): Promise<{ bytes: number; files: number }> => ipcRenderer.invoke('cache:stats'),
   clearCache: (): Promise<void> => ipcRenderer.invoke('cache:clear'),
   setCacheLimit: (mb: number): void => ipcRenderer.send('cache:limit', mb),
+  legal: (): Promise<{ license: string; notices: string }> => ipcRenderer.invoke('legal:get'),
   searchOnline: (q: string): Promise<Track[]> => ipcRenderer.invoke('online:search', q),
   downloadTrack: (videoId: string, location: 'app' | 'music'): Promise<string> => ipcRenderer.invoke('online:download', videoId, location),
   deleteFile: (uri: string): Promise<boolean> => ipcRenderer.invoke('file:delete', uri),

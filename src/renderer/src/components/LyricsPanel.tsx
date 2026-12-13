@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useRef, useState } from 'react'
 import type { Track } from '@shared/types'
 import { useStore, notify } from '../state/store'
@@ -5,6 +6,7 @@ import { seek } from '../state/player'
 import { activeLine, fetchLyrics, importLrc, saveLyrics, forgetLyrics, parseLrc, translateLyrics, sameText, type Lyrics } from '../state/lyrics'
 import { GlassDialog } from './Glass'
 import { Icon } from './Icon'
+import { Popover } from './ui'
 
 const LANGS = ['English', 'Russian', 'Azerbaijani', 'Turkish']
 
@@ -20,6 +22,8 @@ export function LyricsPanel({ track }: { track: Track }) {
   const [busy, setBusy] = useState<string | null>(null)
   const [dialog, setDialog] = useState<'lang' | 'ai' | null>(null)
   const box = useRef<HTMLDivElement>(null)
+  const moreBtn = useRef<HTMLButtonElement>(null)
+  const [more, setMore] = useState<DOMRect | null>(null)
 
   const load = (fresh: boolean): (() => void) => {
     let alive = true
@@ -73,15 +77,24 @@ export function LyricsPanel({ track }: { track: Track }) {
   return (
     <div className="lyrics">
       <div className="ly-tools">
-        {lyrics?.synced && <><button onClick={() => setOffset(offset - 500)} aria-label="Lyrics earlier">−0.5s</button><span className="tnum small muted">{(offset / 1000).toFixed(1)}s</span><button onClick={() => setOffset(offset + 500)} aria-label="Lyrics later">+0.5s</button></>}
         {lyrics && <button className={lang ? 'on' : ''} onClick={() => (lang ? setLang(null) : setDialog('lang'))} title="Translate">{lang ? `Translated: ${lang}` : 'Translate'}</button>}
-        {lyrics && lang && <button onClick={() => setDialog('lang')}>Language…</button>}
-        <button onClick={() => setDialog('ai')}>Transcribe with AI</button>
-        <button onClick={pickFile}>Import .lrc</button>
-        <button onClick={() => load(true)} title="Search the internet again"><Icon name="refresh" size={14} style={{ display: 'inline', verticalAlign: '-2px', marginRight: 4 }} />Search online</button>
-        {lyrics && <button onClick={() => setConfirmDel(true)}>Delete</button>}
-        {lyrics && <span className="muted small">{lyrics.source}</span>}
+        <button ref={moreBtn} aria-label="More lyrics options" aria-haspopup="menu" onClick={() => setMore(moreBtn.current!.getBoundingClientRect())}>More<Icon name="down" size={14} style={{ display: 'inline', verticalAlign: '-3px', marginLeft: 4 }} /></button>
+        {lyrics && <span className="chip-src">{lyrics.source}</span>}
       </div>
+      {more && (
+        <Popover anchor={more} onClose={() => setMore(null)}>
+          <div className="menu">
+            {lyrics?.synced && <><div className="label">Timing</div>
+              <button onClick={() => setOffset(offset - 500)}>Lyrics earlier (−0.5 s)</button>
+              <button onClick={() => setOffset(offset + 500)}>Lyrics later (+0.5 s){offset ? <span className="mi-check tnum">{(offset / 1000).toFixed(1)}s</span> : null}</button><hr /></>}
+            {lyrics && lang && <button onClick={() => { setMore(null); setDialog('lang') }}>Change language…</button>}
+            <button onClick={() => { setMore(null); setDialog('ai') }}><Icon name="sparkle" size={18} />Transcribe with AI</button>
+            <button onClick={() => { setMore(null); pickFile() }}><Icon name="plus" size={18} />Import .lrc</button>
+            <button onClick={() => { setMore(null); load(true) }}><Icon name="refresh" size={18} />Search online again</button>
+            {lyrics && <><hr /><button className="danger-item" onClick={() => { setMore(null); setConfirmDel(true) }}><Icon name="trash" size={18} />Delete lyrics</button></>}
+          </div>
+        </Popover>
+      )}
       {busy && <p className="muted small">{busy}</p>}
       <div className="ly-body" ref={box}>
         {loading && <><div className="skeleton" /><div className="skeleton" style={{ width: '80%' }} /><div className="skeleton" style={{ width: '65%' }} /></>}
@@ -96,7 +109,7 @@ export function LyricsPanel({ track }: { track: Track }) {
           </div>
         )}
         {lyrics?.lines.map((l, i) => (
-          <div key={i} className={`ly ${i === idx ? 'on' : ''}`} style={{ ['--d' as string]: idx < 0 ? 0 : Math.abs(i - idx) }} onClick={() => lyrics.synced && seek(Math.max(0, l.timeMs - offset))}>
+          <div key={i} className={`ly ${i === idx ? 'on' : ''}`} style={{ ['--d' as string]: idx < 0 ? 3 : Math.abs(i - idx) }} onClick={() => lyrics.synced && seek(Math.max(0, l.timeMs - offset))}>
             {l.words && i === idx
               ? l.words.map((w, j) => <span key={j} className={w.timeMs <= pos + offset ? 'wd on' : 'wd'}>{w.text} </span>)
               : l.text}

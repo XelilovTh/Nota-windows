@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { readdir, stat, mkdir, writeFile, access } from 'fs/promises'
 import { join, extname, basename, dirname } from 'path'
 import { createHash } from 'crypto'

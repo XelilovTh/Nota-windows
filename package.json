@@ -11,9 +11,10 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "dist": "node scripts/fetch-ytdlp.mjs --if-missing && electron-vite build && electron-builder --win --publish never",
+    "dist": "node scripts/notices.mjs && node scripts/fetch-ytdlp.mjs --if-missing && electron-vite build && electron-builder --win --publish never",
     "fetch:ytdlp": "node scripts/fetch-ytdlp.mjs",
-    "pack": "node scripts/fetch-ytdlp.mjs --if-missing && electron-vite build && electron-builder --win --dir --publish never"
+    "pack": "node scripts/notices.mjs && node scripts/fetch-ytdlp.mjs --if-missing && electron-vite build && electron-builder --win --dir --publish never",
+    "notices": "node scripts/notices.mjs"
   },
   "devDependencies": {
     "@emnapi/core": "^2.0.0-beta.2",
@@ -58,6 +59,14 @@
       {
         "from": "build/icon.png",
         "to": "icon.png"
+      },
+      {
+        "from": "LICENSE",
+        "to": "LICENSE"
+      },
+      {
+        "from": "THIRD_PARTY_NOTICES.txt",
+        "to": "THIRD_PARTY_NOTICES.txt"
       }
     ],
     "win": {
@@ -78,5 +87,10 @@
       "perMachine": false,
       "shortcutName": "Nota"
     }
-  }
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/XelilovTh/Nota-windows.git"
+  },
+  "homepage": "https://github.com/XelilovTh/Nota-windows"
 }

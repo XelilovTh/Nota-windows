@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, type CSSProperties, type ReactNode } from 'react'
 
 interface Props { children: ReactNode; elevated?: boolean; subtle?: boolean; className?: string; style?: CSSProperties; onClick?: (e: React.MouseEvent) => void }

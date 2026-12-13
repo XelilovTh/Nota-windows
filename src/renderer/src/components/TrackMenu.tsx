@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useState } from 'react'
 import type { Track } from '@shared/types'
 import { useStore, addToPlaylist, remember, downloadOffline, removeDownload, createPlaylist, editTrack, deleteTrack, notify } from '../state/store'

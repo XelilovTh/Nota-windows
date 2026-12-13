@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useStore, current, persist, remember, notify } from './store'
 import type { Track } from '@shared/types'
 

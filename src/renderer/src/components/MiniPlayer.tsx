@@ -1,3 +1,4 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
 import { useStore, current } from '../state/store'
 import { toggle, next, prev, seek } from '../state/player'
 import { Art } from './Art'
@@ -15,7 +16,7 @@ export function MiniPlayer({ onExpand }: { onExpand: () => void }) {
   const t = current(s)
   const prog = s.durationMs ? (s.positionMs / s.durationMs) * 100 : 0
   return (
-    <div className="mini">
+    <div className="mini" style={{ ['--art' as string]: t?.artworkUrl ? `url("${t.artworkUrl}")` : 'none' }}>
       <div className="mini-grip" title="Drag to move"><span /></div>
       <div className="mini-body">
         <Art track={t} size={76} />
