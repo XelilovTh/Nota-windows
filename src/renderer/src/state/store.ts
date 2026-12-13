@@ -4,7 +4,7 @@ import type { Track } from '@shared/types'
 
 export type Repeat = 'off' | 'all' | 'one'
 export type ThemeMode = 'system' | 'light' | 'dark'
-export interface Settings { themeMode: ThemeMode; hideShortTracks: boolean; folders: string[]; offlineLocation: 'app' | 'music' }
+export interface Settings { themeMode: ThemeMode; hideShortTracks: boolean; folders: string[]; offlineLocation: 'app' | 'music'; updateCheck: boolean }
 export interface Playlist { id: string; name: string; trackIds: number[] }
 
 interface State {
@@ -32,12 +32,13 @@ interface State {
   /** Active downloads: videoId -> percent. */
   downloads: Record<string, number>
   toast: string | null
+  update: { version: string; url: string } | null
   set: (p: Partial<State>) => void
 }
 
 export const useStore = create<State>((set) => ({
   tracks: [],
-  settings: { themeMode: 'system', hideShortTracks: true, folders: [], offlineLocation: 'app' },
+  settings: { themeMode: 'system', hideShortTracks: true, folders: [], offlineLocation: 'app', updateCheck: true },
   favorites: [],
   playlists: [],
   queue: [],
@@ -56,6 +57,7 @@ export const useStore = create<State>((set) => ({
   offline: {},
   downloads: {},
   toast: null,
+  update: null,
   set: (p) => set(p)
 }))
 

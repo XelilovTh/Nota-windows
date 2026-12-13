@@ -72,3 +72,6 @@ input[type=range] { accent-color: var(--primary); }
 .ly-tools button.on { background: var(--lens-fill); }
 
 .ly-tools { flex-wrap: wrap; } .ly-tools button { white-space: nowrap; }
+
+.area { min-height: 110px; resize: vertical; font: inherit; display: block; max-width: none; }
+.dialog { max-width: min(480px, 90vw); }

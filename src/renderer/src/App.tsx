@@ -19,12 +19,13 @@ export function App() {
   useEffect(() => {
     void (async () => {
       const d = (await window.nota.storeGet()) as Partial<ReturnType<typeof useStore.getState>>
-      const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], offlineLocation: 'app' as const, ...(d.settings ?? {}) }
+      const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], offlineLocation: 'app' as const, updateCheck: true, ...(d.settings ?? {}) }
       useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], online: d.online ?? {}, offline: d.offline ?? {}, stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1, scanning: settings.folders.length > 0 })
       initMediaKeys()
       window.nota.onDownloadProgress((id, pct) => { const s = useStore.getState(); s.set({ downloads: { ...s.downloads, [id]: pct } }) })
       if (settings.folders.length) useStore.getState().set({ tracks: await window.nota.scan(settings.folders, settings.hideShortTracks), scanning: false })
       restore(allTracks(useStore.getState()))
+      if (settings.updateCheck) window.nota.checkUpdate().then((u) => useStore.getState().set({ update: u }))
     })()
   }, [])
 

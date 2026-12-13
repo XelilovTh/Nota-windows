@@ -1,10 +1,11 @@
-import { app, BrowserWindow, ipcMain, dialog, protocol,  shell, globalShortcut } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, protocol, globalShortcut } from 'electron'
 import { join, extname } from 'path'
 import { createReadStream } from 'fs'
 import { Readable } from 'stream'
 import { readFile, writeFile, mkdir, stat, unlink } from 'fs/promises'
 import { scanFolders } from './library'
 import { translateLines, TARGET_LANGUAGES } from './translate'
+import { sendFeedback, checkUpdate, openExternalSafe, PRIVACY_URL, type FeedbackCategory } from './web'
 import { keyStatus, setKey, transcribeGemini, transcribeGroq, type Provider } from './ai'
 import { searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, topCharts } from './online'
 
@@ -58,7 +59,7 @@ function createWindow(): void {
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, backgroundThrottling: !process.env['NOTA_SMOKE'] }
   })
   win.webContents.setWindowOpenHandler(({ url }) => {
-    shell.openExternal(url)
+    openExternalSafe(url)
     return { action: 'deny' }
   })
   if (process.env['ELECTRON_RENDERER_URL']) win.loadURL(process.env['ELECTRON_RENDERER_URL'])
@@ -102,6 +103,10 @@ app.whenReady().then(() => {
       throw e
     }
   })
+  ipcMain.handle('feedback:send', (_e, c: FeedbackCategory, m: string, contact: string) => sendFeedback(c, m, contact))
+  ipcMain.handle('update:check', checkUpdate)
+  ipcMain.on('open:external', (_e, url: string) => openExternalSafe(url))
+  ipcMain.handle('app:privacyUrl', () => PRIVACY_URL)
   ipcMain.handle('translate:lines', (_e, lines: string[], language: string) => translateLines(lines, language))
   ipcMain.handle('translate:languages', () => TARGET_LANGUAGES)
   ipcMain.handle('keys:status', keyStatus)

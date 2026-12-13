@@ -15,6 +15,10 @@ const api = {
   setKey: (p: 'gemini' | 'groq', key: string | null): Promise<void> => ipcRenderer.invoke('keys:set', p, key),
   transcribe: (fileUri: string, provider: 'gemini' | 'groq', title: string, artist: string): Promise<{ lrc: string; provider: string }> =>
     ipcRenderer.invoke('ai:transcribe', fileUri, provider, title, artist),
+  sendFeedback: (category: string, message: string, contact: string): Promise<'sent' | 'rate_limited' | 'failed'> => ipcRenderer.invoke('feedback:send', category, message, contact),
+  checkUpdate: (): Promise<{ version: string; url: string } | null> => ipcRenderer.invoke('update:check'),
+  openExternal: (url: string): void => ipcRenderer.send('open:external', url),
+  privacyUrl: (): Promise<string> => ipcRenderer.invoke('app:privacyUrl'),
   searchOnline: (q: string): Promise<Track[]> => ipcRenderer.invoke('online:search', q),
   downloadTrack: (videoId: string, location: 'app' | 'music'): Promise<string> => ipcRenderer.invoke('online:download', videoId, location),
   deleteFile: (uri: string): Promise<boolean> => ipcRenderer.invoke('file:delete', uri),

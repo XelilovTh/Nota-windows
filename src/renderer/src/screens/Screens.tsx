@@ -2,7 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import type { Track } from '@shared/types'
 import { useStore, persist, notify, useAllTracks, type ThemeMode } from '../state/store'
 import { TrackList } from '../components/TrackList'
-import { GlassSurface } from '../components/Glass'
+import { GlassSurface, GlassDialog } from '../components/Glass'
 import { Art } from '../components/Art'
 
 export function Library() {
@@ -94,6 +94,7 @@ export function Settings() {
     {settings.folders.map((f) => <div key={f} className="muted small">{f}</div>)}
     <div className="row-form"><button className="btn" onClick={addFolders}>Add music folder</button>
       <button className="btn" disabled={scanning || !settings.folders.length} onClick={() => rescan(settings.folders)}>{scanning ? 'Scanning…' : 'Rescan'}</button></div>
+    <About />
     <label className="check"><input type="checkbox" checked={settings.hideShortTracks} onChange={(e) => { set({ settings: { ...settings, hideShortTracks: e.target.checked } }); void persist() }} /> Hide tracks shorter than 30 s</label></>)
 }
 
@@ -117,4 +118,53 @@ function AiKeys() {
   return (<><h2>AI lyrics transcription</h2>
     {row('gemini', 'Gemini')}{row('groq', 'Groq')}
     <div className="muted small">Keys are encrypted with Windows secure storage and never shown again. Used only to transcribe songs you choose.</div></>)
+}
+
+
+const CATEGORIES: [string, string][] = [['idea', 'Idea'], ['complaint', 'Complaint'], ['bug', 'Bug'], ['other', 'Other']]
+
+function About() {
+  const { settings, update, set } = useStore()
+  const [version, setVersion] = useState('')
+  const [open, setOpen] = useState(false)
+  const [checking, setChecking] = useState(false)
+  useEffect(() => { void window.nota.version().then(setVersion) }, [])
+  const check = async () => {
+    setChecking(true)
+    const u = await window.nota.checkUpdate()
+    set({ update: u }); setChecking(false)
+    notify(u ? `Version ${u.version} is available.` : 'You are on the latest version.')
+  }
+  return (<><h2>About</h2>
+    <div className="muted small">Nota for Windows {version} · GPL-3.0-or-later</div>
+    {update && <div className="row-form"><span>Update available: <b>{update.version}</b></span><button className="btn" onClick={() => window.nota.openExternal(update.url)}>Download</button></div>}
+    <div className="row-form">
+      <button className="btn-ghost" disabled={checking} onClick={check}>{checking ? 'Checking…' : 'Check for updates'}</button>
+      <button className="btn-ghost" onClick={() => setOpen(true)}>Send feedback</button>
+      <button className="btn-ghost" onClick={async () => window.nota.openExternal(await window.nota.privacyUrl())}>Privacy policy</button>
+    </div>
+    <label className="check"><input type="checkbox" checked={settings.updateCheck} onChange={(e) => { set({ settings: { ...settings, updateCheck: e.target.checked } }); void persist() }} /> Check for updates on startup (contacts GitHub; sends no identifiers)</label>
+    {open && <Feedback onClose={() => setOpen(false)} version={version} />}
+  </>)
+}
+
+function Feedback({ onClose, version }: { onClose: () => void; version: string }) {
+  const [category, setCategory] = useState('idea')
+  const [message, setMessage] = useState('')
+  const [contact, setContact] = useState('')
+  const [busy, setBusy] = useState(false)
+  const send = async () => {
+    setBusy(true)
+    const r = await window.nota.sendFeedback(category, message, contact)
+    setBusy(false)
+    if (r === 'sent') { notify('Thanks! Your feedback was sent.'); onClose() }
+    else notify(r === 'rate_limited' ? 'Too many messages today. Try again tomorrow.' : 'Could not send. Check your connection.')
+  }
+  return (<GlassDialog onClose={onClose}><h2>Send feedback</h2>
+    <div className="tabs">{CATEGORIES.map(([id, label]) => <button key={id} className={category === id ? 'sel' : ''} onClick={() => setCategory(id)}>{label}</button>)}</div>
+    <textarea className="field area" placeholder="What's on your mind?" maxLength={2000} value={message} onChange={(e) => setMessage(e.target.value)} />
+    <input className="field" placeholder="Email or @handle (optional)" maxLength={120} value={contact} onChange={(e) => setContact(e.target.value)} />
+    <div className="muted small">Also sent: app version {version} and your Windows version.</div>
+    <div className="row-form"><button className="btn" disabled={busy || message.trim().length < 3} onClick={send}>{busy ? 'Sending…' : 'Send'}</button><button className="btn-ghost" onClick={onClose}>Cancel</button></div>
+  </GlassDialog>)
 }
