@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useMemo, useState } from 'react'
 import type { Track } from '@shared/types'
-import { useStore, persist, useAllTracks, shuffled, notify, reorderPlaylist, exportPlaylist, importPlaylist } from '../state/store'
+import { useStore, persist, useAllTracks, shuffled, notify, reorderPlaylist, exportPlaylist, importPlaylist, importPlaylistUrl } from '../state/store'
 import { playQueue } from '../state/player'
 import { TrackList } from '../components/TrackList'
 import { GlassDialog } from '../components/Glass'
@@ -27,6 +27,9 @@ export function Playlists() {
   const [name, setName] = useState('')
   const [rename, setRename] = useState<string | null>(null)
   const [confirmDel, setConfirmDel] = useState(false)
+  const [linkOpen, setLinkOpen] = useState(false)
+  const [linkUrl, setLinkUrl] = useState('')
+  const [linkBusy, setLinkBusy] = useState(false)
 
   const byId = useMemo(() => new Map(tracks.map((t) => [t.id, t])), [tracks])
   const pick = (ids: number[]): Track[] => ids.map((i) => byId.get(i)).filter((t): t is Track => !!t)
@@ -43,6 +46,15 @@ export function Playlists() {
     set({ playlists: [...playlists, { id: crypto.randomUUID(), name: name.trim(), trackIds: [] }] }); setName(''); void persist()
   }
 
+  const importLink = async () => {
+    const u = linkUrl.trim()
+    if (!u || linkBusy) return
+    setLinkBusy(true)
+    const id = await importPlaylistUrl(u)
+    setLinkBusy(false)
+    if (id) { setLinkOpen(false); setLinkUrl(''); setSel(id) }
+  }
+
   if (sel === null) {
     const cards: [Sel, string, Track[]][] = [['fav', 'Favorites', auto.fav], ['most', 'Most Played', auto.most], ['recent', 'Recently Played', auto.recent]]
     return (<><h1>Playlists</h1>
@@ -51,8 +63,19 @@ export function Playlists() {
         {playlists.map((pl, n) => { const ts = pick(pl.trackIds); return <Card key={pl.id} index={n + 3} cover={<Mosaic tracks={ts} name={pl.name} />} title={pl.name} subtitle={ts.length === 1 ? '1 track' : `${ts.length} tracks`} onOpen={() => setSel(pl.id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} /> })}
       </div>
       <h2>New playlist</h2>
-      <div className="row-form"><input className="field" style={{ marginBottom: 0 }} placeholder="Playlist name" aria-label="Playlist name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn" disabled={!name.trim()} onClick={create}>Create</button>
-        <button className="btn-ghost" onClick={async () => { const id = await importPlaylist(); if (id) setSel(id) }}><Icon name="upload" size={16} />Import .m3u</button></div></>)
+      <div className="row-form wrap"><input className="field" style={{ marginBottom: 0 }} placeholder="Playlist name" aria-label="Playlist name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn" disabled={!name.trim()} onClick={create}>Create</button>
+        <button className="btn-ghost" onClick={async () => { const id = await importPlaylist(); if (id) setSel(id) }}><Icon name="upload" size={16} />Import .m3u</button>
+        <button className="btn-ghost" onClick={() => setLinkOpen(true)}><Icon name="plus" size={16} />Import link</button></div>
+      {linkOpen && <GlassDialog onClose={() => { if (!linkBusy) setLinkOpen(false) }}>
+        <button className="icon dialog-x" aria-label="Close" disabled={linkBusy} onClick={() => setLinkOpen(false)}><Icon name="close" size={18} /></button>
+        <h2>Import playlist from link</h2>
+        <p className="muted small">Paste a YouTube, YouTube Music, or public Spotify playlist URL.</p>
+        <input className="field" aria-label="Playlist URL" placeholder="https://youtube.com/playlist?list=… or https://open.spotify.com/playlist/…" autoFocus disabled={linkBusy} value={linkUrl} onChange={(e) => setLinkUrl(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') void importLink() }} />
+        <div className="row-form">
+          <button className="btn" disabled={!linkUrl.trim() || linkBusy} onClick={() => void importLink()}>{linkBusy ? 'Importing…' : 'Import'}</button>
+          <button className="btn-ghost" disabled={linkBusy} onClick={() => setLinkOpen(false)}>Cancel</button>
+        </div>
+      </GlassDialog>}</>)
   }
 
   const custom = playlists.find((p) => p.id === sel)

@@ -18,6 +18,7 @@ const api = {
   onlineTrack: (onlineId: string, title: string, artist: string, durationMs: number): Promise<Track> => ipcRenderer.invoke('online:track', onlineId, title, artist, durationMs),
   exportPlaylist: (name: string, items: M3uItem[]): Promise<string | null> => ipcRenderer.invoke('playlist:export', name, items),
   importPlaylist: (path?: string): Promise<{ name: string; items: M3uItem[]; missing: number } | null> => ipcRenderer.invoke('playlist:import', path),
+  importPlaylistUrl: (url: string): Promise<{ name: string; tracks: Track[] }> => ipcRenderer.invoke('playlist:importUrl', url),
   missingFolders: (folders: string[]): Promise<string[]> => ipcRenderer.invoke('library:missing', folders),
   onScanProgress: (cb: (n: number) => void): void => { ipcRenderer.on('library:progress', (_e, n) => cb(n)) },
   readFile: (p: string): Promise<string | null> => ipcRenderer.invoke('file:read', p),

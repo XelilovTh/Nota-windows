@@ -385,3 +385,80 @@ export function resolveMusicVideo(title: string, artist: string, durationMs = 0)
   videoPending.set(key, p)
   return p
 }
+
+/* ---- YouTube & Spotify playlist link importer ---- */
+async function importSpotifyPlaylist(playlistId: string): Promise<{ name: string; tracks: Track[] }> {
+  const r = await fetch(`https://open.spotify.com/embed/playlist/${encodeURIComponent(playlistId)}`, {
+    headers: { 'User-Agent': 'Mozilla/5.0' },
+    signal: AbortSignal.timeout(15_000)
+  })
+  if (!r.ok) throw new Error(`Spotify HTTP ${r.status}`)
+  const html = await r.text()
+  const m = html.match(/<script id="__NEXT_DATA__"[^>]*>([\s\S]*?)<\/script>/)
+  if (!m) throw new Error('Could not read Spotify playlist (make sure it is public).')
+  const j: any = JSON.parse(m[1])
+  const ent = j?.props?.pageProps?.state?.data?.entity
+  const list: any[] = ent?.trackList ?? []
+  if (!list.length) throw new Error('Could not read Spotify playlist (make sure it is public).')
+  const name = String(ent?.name ?? 'Spotify playlist').trim() || 'Spotify playlist'
+  const fallbackArt: string | null = ent?.coverArt?.sources?.[0]?.url ?? null
+  const seen = new Set<string>()
+  const tracks: Track[] = []
+  for (const it of list) {
+    const title = String(it?.title ?? '').trim()
+    const artist = String(it?.subtitle ?? '').replace(/\u00a0/g, ' ').trim() || 'Unknown artist'
+    if (!title) continue
+    const oid = chartOnlineId(artist, title)
+    if (seen.has(oid)) continue
+    seen.add(oid)
+    tracks.push({
+      id: onlineTrackId(oid), uri: onlineUri(oid), title, artist, album: name,
+      durationMs: Math.max(0, Number(it?.duration) || 0),
+      folder: 'Online', isOnline: true, onlineId: oid,
+      artworkUrl: it?.images?.[0]?.url ?? fallbackArt
+    })
+  }
+  return { name, tracks }
+}
+
+async function importYouTubePlaylist(listId: string): Promise<{ name: string; tracks: Track[] }> {
+  const bin = await ytDlpPath()
+  const out = await limited(() => run(bin, [
+    '--flat-playlist', '--dump-single-json', '--no-warnings',
+    `https://www.youtube.com/playlist?list=${encodeURIComponent(listId)}`
+  ], 35_000))
+  const j: any = JSON.parse(out)
+  const name = String(j?.title ?? 'YouTube playlist').trim() || 'YouTube playlist'
+  const entries: any[] = j?.entries ?? []
+  const seen = new Set<string>()
+  const tracks: Track[] = []
+  for (const e of entries) {
+    const videoId = String(e?.id ?? '').trim()
+    const title = String(e?.title ?? '').trim()
+    if (!videoId || !title || title === '[Deleted video]' || title === '[Private video]' || seen.has(videoId)) continue
+    seen.add(videoId)
+    const artist = String(e?.uploader || e?.channel || 'YouTube').replace(/\s*-\s*Topic$/i, '').trim() || 'YouTube'
+    const thumbs: any[] = Array.isArray(e?.thumbnails) ? e.thumbnails : []
+    const artworkUrl = thumbs[thumbs.length - 1]?.url ?? `https://i.ytimg.com/vi/${videoId}/hqdefault.jpg`
+    tracks.push({
+      id: onlineTrackId(videoId), uri: onlineUri(videoId), title, artist, album: name,
+      durationMs: Math.max(0, Math.round((Number(e?.duration) || 0) * 1000)),
+      folder: 'Online', isOnline: true, onlineId: videoId, artworkUrl
+    })
+  }
+  if (!tracks.length) throw new Error('No playable tracks found in that YouTube playlist.')
+  return { name, tracks }
+}
+
+/** Imports a YouTube/YouTube Music or public Spotify playlist from its share URL. */
+export async function importPlaylistFromUrl(rawUrl: string): Promise<{ name: string; tracks: Track[] }> {
+  const s = rawUrl.trim()
+  const sp = s.match(/open\.spotify\.com\/(?:intl-[a-z]+\/)?playlist\/([A-Za-z0-9]+)|spotify:playlist:([A-Za-z0-9]+)/i)
+  if (sp) return importSpotifyPlaylist(sp[1] || sp[2])
+  try {
+    const u = new URL(s)
+    const listId = u.searchParams.get('list')
+    if (listId && /(?:youtube\.com|youtu\.be)$/i.test(u.hostname)) return importYouTubePlaylist(listId)
+  } catch { /* fall through */ }
+  throw new Error('Paste a YouTube or public Spotify playlist link.')
+}

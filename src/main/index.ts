@@ -12,7 +12,7 @@ import { artColors } from './colors'
 import { sendFeedback, checkUpdate, openExternalSafe, PRIVACY_URL, type FeedbackCategory } from './web'
 import { keyStatus, setKey, transcribeGemini, transcribeGroq, type Provider } from './ai'
 import { onlineTrackId, onlineUri } from './online'
-import { cancelResolves, searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, warmup, topCharts, setCacheLimitMb, cacheStats, clearCache, resolveMusicVideo } from './online'
+import { cancelResolves, searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, warmup, topCharts, setCacheLimitMb, cacheStats, clearCache, resolveMusicVideo, importPlaylistFromUrl } from './online'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'nota-file', privileges: { stream: true, supportFetchAPI: true, bypassCSP: true, corsEnabled: true } },
@@ -302,6 +302,7 @@ app.whenReady().then(() => {
   })
   ipcMain.handle('online:search', (_e, q: string) => searchOnline(q))
   ipcMain.handle('online:video', (_e, title: string, artist: string, durationMs: number) => resolveMusicVideo(title, artist, durationMs))
+  ipcMain.handle('playlist:importUrl', (_e, url: string) => importPlaylistFromUrl(url))
   ipcMain.handle('online:download', async (e, videoId: string, location: 'app' | 'music') => {
     const dir = location === 'music' ? join(app.getPath('music'), 'Nota') : join(app.getPath('userData'), 'offline')
     const file = await downloadTrack(videoId, dir, (pct) => e.sender.send('online:progress', videoId, pct))

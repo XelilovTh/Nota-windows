@@ -413,6 +413,23 @@ export async function importPlaylist(path?: string): Promise<string | null> {
   return id
 }
 
+/** Imports a YouTube/YouTube Music or public Spotify playlist from its share URL. */
+export async function importPlaylistUrl(url: string): Promise<string | null> {
+  let r: { name: string; tracks: Track[] }
+  try {
+    r = await window.nota.importPlaylistUrl(url)
+  } catch (e) {
+    const msg = e instanceof Error ? e.message.replace(/^Error invoking remote method '[^']+':\s*(?:Error:\s*)?/, '') : ''
+    notify(msg || 'Could not import playlist from that link.')
+    return null
+  }
+  if (!r.tracks.length) { notify(`“${r.name}” has no tracks.`); return null }
+  for (const t of r.tracks) remember(useStore.getState().online[t.id] ?? t)
+  const id = createPlaylist(freePlaylistName(r.name), r.tracks.map((t) => t.id))
+  if (id) notify(`Imported “${r.name}”: ${r.tracks.length} song${r.tracks.length === 1 ? '' : 's'}.`)
+  return id
+}
+
 /* ---------- album / artist pages ---------- */
 export const albumKey = (t: Track): string => `${t.album.trim().toLowerCase()}\0${(t.albumArtist?.trim() || t.artist).trim().toLowerCase()}`
 export const artistKey = (name: string): string => name.toLowerCase()
