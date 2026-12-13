@@ -1,10 +1,11 @@
 import { createHash } from 'crypto'
 import { createWriteStream } from 'fs'
-import { mkdir, rename, unlink, copyFile, stat } from 'fs/promises'
+import { mkdir, rename, unlink, copyFile, stat, readdir, utimes } from 'fs/promises'
 import { existsSync } from 'fs'
 import { execFile } from 'child_process'
 import { join } from 'path'
 import { app } from 'electron'
+import { serveFile } from './files'
 import type { Track } from '../shared/types'
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
@@ -180,13 +181,67 @@ export function resolveStream(id: string, fresh = false): Promise<string> {
   return p
 }
 
-/** Proxies a Range request to the CDN; refreshes the URL once if it expired. */
-export async function proxyStream(videoId: string, range: string | null): Promise<Response> {
+/* ---- stream cache: whole tracks are kept on disk (LRU by modification time) up to a size limit ---- */
+let cacheLimit = 500 * 1024 * 1024
+export const setCacheLimitMb = (mb: number): void => { cacheLimit = Math.max(0, mb) * 1024 * 1024; void evictCache() }
+const cacheDir = (): string => join(app.getPath('userData'), 'stream-cache')
+const cacheFile = (vid: string): string => join(cacheDir(), `${vid}.m4a`)
+const caching = new Set<string>()
+
+async function listCache(): Promise<{ name: string; size: number; mtime: number }[]> {
+  try {
+    const names = (await readdir(cacheDir())).filter((n) => n.endsWith('.m4a'))
+    return (await Promise.all(names.map(async (name) => { const s = await stat(join(cacheDir(), name)); return { name, size: s.size, mtime: s.mtimeMs } })))
+  } catch { return [] }
+}
+
+export async function evictCache(): Promise<void> {
+  const files = (await listCache()).sort((a, b) => a.mtime - b.mtime)
+  let total = files.reduce((n, f) => n + f.size, 0)
+  for (const f of files) {
+    if (total <= cacheLimit) break
+    await unlink(join(cacheDir(), f.name)).catch(() => {}); total -= f.size
+  }
+}
+export async function cacheStats(): Promise<{ bytes: number; files: number }> {
+  const f = await listCache()
+  return { bytes: f.reduce((n, x) => n + x.size, 0), files: f.length }
+}
+export async function clearCache(): Promise<void> {
+  for (const f of await listCache()) await unlink(join(cacheDir(), f.name)).catch(() => {})
+}
+
+/** Fetches the whole track once (fast: ranged requests are ~0.4 s per track) so replays and seeks are served from disk. */
+async function cacheInBackground(vid: string, url: string): Promise<void> {
+  if (cacheLimit <= 0 || caching.has(vid) || existsSync(cacheFile(vid))) return
+  caching.add(vid)
+  try {
+    await mkdir(cacheDir(), { recursive: true })
+    const up = await fetch(url, { headers: { Range: 'bytes=0-' } })
+    if (!up.ok || !up.body) return
+    const tmp = cacheFile(vid) + '.part'
+    const out = createWriteStream(tmp)
+    const reader = up.body.getReader()
+    for (;;) { const { done, value } = await reader.read(); if (done) break; await new Promise<void>((ok, bad) => out.write(value, (e) => (e ? bad(e) : ok()))) }
+    await new Promise<void>((ok) => out.end(ok))
+    await rename(tmp, cacheFile(vid))
+    void evictCache()
+  } catch { /* best effort */ } finally { caching.delete(vid) }
+}
+
+/** Serves from the disk cache when present, else proxies a Range request to the CDN (refreshing the URL once if expired). */
+export async function proxyStream(id: string, range: string | null): Promise<Response> {
+  let vid: string
+  try { vid = await realVideoId(id) } catch { return new Response('No match', { status: 404 }) }
+  if (existsSync(cacheFile(vid))) {
+    const now = new Date(); void utimes(cacheFile(vid), now, now).catch(() => {})
+    return serveFile(cacheFile(vid), range, 'audio/mp4')
+  }
   for (let attempt = 0; attempt < 2; attempt++) {
-    const url = await resolveStream(videoId, attempt > 0)
+    const url = await resolveStream(id, attempt > 0)
     // An explicit Range is mandatory: unranged requests are throttled to ~28 KB/s (measured), ranged ones are not.
     const up = await fetch(url, { headers: { Range: range ?? 'bytes=0-' } })
-    if (up.status === 403 || up.status === 410) { urlCache.delete(videoId); continue }
+    if (up.status === 403 || up.status === 410) { urlCache.delete(id); continue }
     const h = new Headers()
     for (const k of ['content-type', 'content-length', 'content-range']) {
       const v = up.headers.get(k); if (v) h.set(k, v)
@@ -195,6 +250,7 @@ export async function proxyStream(videoId: string, range: string | null): Promis
     h.set('access-control-allow-origin', '*')
     const status = !range && up.status === 206 ? 200 : up.status
     if (status === 200) h.delete('content-range')
+    if (up.ok) void cacheInBackground(vid, url)
     return new Response(up.body, { status, headers: h })
   }
   return new Response('Stream unavailable', { status: 502 })

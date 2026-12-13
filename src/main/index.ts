@@ -1,15 +1,14 @@
-import { app, BrowserWindow, ipcMain, dialog, protocol, screen, shell } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, protocol, screen, shell, Tray, Menu, nativeImage } from 'electron'
 import { join, extname } from 'path'
-import { createReadStream } from 'fs'
-import { Readable } from 'stream'
 import { readFile, writeFile, mkdir, stat, unlink, rename, readdir } from 'fs/promises'
 import { writeFileSync, renameSync, readFileSync, mkdirSync } from 'fs'
 import { scanFolders } from './library'
+import { serveFile } from './files'
 import { translateLines, TARGET_LANGUAGES } from './translate'
 import { artColors } from './colors'
 import { sendFeedback, checkUpdate, openExternalSafe, PRIVACY_URL, type FeedbackCategory } from './web'
 import { keyStatus, setKey, transcribeGemini, transcribeGroq, type Provider } from './ai'
-import { searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, topCharts } from './online'
+import { searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, topCharts, setCacheLimitMb, cacheStats, clearCache } from './online'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'nota-file', privileges: { stream: true, supportFetchAPI: true, bypassCSP: true, corsEnabled: true } },
@@ -39,9 +38,60 @@ function onlineIdFrom(url: string): string {
 
 // One instance only: two instances would play twice and race on store.json.
 if (!process.env['NOTA_SMOKE'] && !app.requestSingleInstanceLock()) app.quit()
-app.on('second-instance', () => { if (win) { if (win.isMinimized()) win.restore(); win.focus() } })
+app.on('second-instance', () => { if (win) { if (!win.isVisible()) win.show(); if (win.isMinimized()) win.restore(); win.focus() } })
 
 let win: BrowserWindow | null = null
+let tray: Tray | null = null
+let quitting = false
+let closeToTray = true
+let miniPrev: { bounds: Electron.Rectangle; maximized: boolean } | null = null
+const trayState = { title: '', artist: '', playing: false }
+const iconPath = (): string => (app.isPackaged ? join(process.resourcesPath, 'icon.png') : join(app.getAppPath(), 'build', 'icon.png'))
+const toRenderer = (cmd: string): void => { win?.webContents.send('media', cmd) }
+const showWindow = (): void => { if (!win) return; if (!win.isVisible()) win.show(); if (win.isMinimized()) win.restore(); win.focus() }
+
+function updateTray(): void {
+  if (!tray) return
+  tray.setToolTip(trayState.title ? `${trayState.title} — ${trayState.artist}` : 'Nota')
+  tray.setContextMenu(Menu.buildFromTemplate([
+    { label: trayState.title ? `${trayState.title} — ${trayState.artist}`.slice(0, 60) : 'Nota', enabled: false },
+    { type: 'separator' },
+    { label: trayState.playing ? 'Pause' : 'Play', click: () => toRenderer('toggle') },
+    { label: 'Next', click: () => toRenderer('next') },
+    { label: 'Previous', click: () => toRenderer('prev') },
+    { type: 'separator' },
+    { label: 'Show Nota', click: showWindow },
+    { label: 'Mini player', click: () => { showWindow(); win?.webContents.send('media', 'mini') } },
+    { type: 'separator' },
+    { label: 'Quit', click: () => { quitting = true; app.quit() } }
+  ]))
+}
+function createTray(): void {
+  if (tray || process.env['NOTA_SMOKE']) return
+  try {
+    tray = new Tray(nativeImage.createFromPath(iconPath()).resize({ width: 16, height: 16 }))
+    tray.on('click', () => { if (win?.isVisible() && win.isFocused()) win.hide(); else showWindow() })
+    updateTray()
+  } catch { tray = null }
+}
+
+function setMini(on: boolean): void {
+  if (!win) return
+  if (on && !miniPrev) {
+    miniPrev = { bounds: win.getBounds(), maximized: win.isMaximized() }
+    if (miniPrev.maximized) win.unmaximize()
+    win.setMinimumSize(380, 150)
+    win.setBounds({ width: 460, height: 160, x: Math.max(0, miniPrev.bounds.x + miniPrev.bounds.width - 480), y: miniPrev.bounds.y + 20 })
+    win.setAlwaysOnTop(true, 'floating')
+  } else if (!on && miniPrev) {
+    win.setAlwaysOnTop(false)
+    win.setMinimumSize(900, 600)
+    win.setBounds(miniPrev.bounds)
+    if (miniPrev.maximized) win.maximize()
+    miniPrev = null
+  }
+}
+
 const winStatePath = (): string => join(app.getPath('userData'), 'window.json')
 
 /** Atomic write (tmp + rename) so a crash mid-write can't leave a truncated store. */
@@ -87,7 +137,7 @@ function createWindow(): void {
     ...(ws.x != null && ws.y != null ? { x: ws.x, y: ws.y } : {}),
     minWidth: 900,
     minHeight: 600,
-    icon: join(__dirname, '../../build/icon.png'),
+    icon: iconPath(),
     backgroundColor: '#00000000',
     backgroundMaterial: 'acrylic',
     titleBarStyle: 'hidden',
@@ -95,7 +145,10 @@ function createWindow(): void {
     webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, backgroundThrottling: !process.env['NOTA_SMOKE'] }
   })
   if (ws.maximized) win.maximize()
-  win.on('close', saveWinState)
+  win.on('close', (e) => {
+    if (!miniPrev) saveWinState()
+    if (!quitting && closeToTray && tray) { e.preventDefault(); win?.hide(); win?.webContents.send('media', 'tray-hint') }
+  })
   win.webContents.setWindowOpenHandler(({ url }) => {
     openExternalSafe(url)
     return { action: 'deny' }
@@ -106,23 +159,9 @@ function createWindow(): void {
 
 app.whenReady().then(() => {
   // nota-file://<encoded absolute path> -> local file with real HTTP Range support (needed for seeking)
-  protocol.handle('nota-file', async (req) => {
+  protocol.handle('nota-file', (req) => {
     const p = decodeURIComponent(new URL(req.url).pathname.slice(1))
-    let size: number
-    try { size = (await stat(p)).size } catch { return new Response('Not found', { status: 404 }) }
-    const type = MIME[extname(p).toLowerCase()] ?? 'application/octet-stream'
-    const m = /^bytes=(\d*)-(\d*)$/.exec(req.headers.get('range') ?? '')
-    const headers: Record<string, string> = { 'Content-Type': type, 'Accept-Ranges': 'bytes', 'Access-Control-Allow-Origin': '*' }
-    if (!m || (m[1] === '' && m[2] === '')) {
-      headers['Content-Length'] = String(size)
-      return new Response(Readable.toWeb(createReadStream(p)) as ReadableStream, { status: 200, headers })
-    }
-    const start = m[1] === '' ? Math.max(0, size - +m[2]) : +m[1]
-    const end = m[1] === '' || m[2] === '' ? size - 1 : Math.min(+m[2], size - 1)
-    if (start > end || start >= size) return new Response(null, { status: 416, headers: { 'Content-Range': `bytes */${size}` } })
-    headers['Content-Range'] = `bytes ${start}-${end}/${size}`
-    headers['Content-Length'] = String(end - start + 1)
-    return new Response(Readable.toWeb(createReadStream(p, { start, end })) as ReadableStream, { status: 206, headers })
+    return serveFile(p, req.headers.get('range'), MIME[extname(p).toLowerCase()] ?? 'application/octet-stream')
   })
 
   protocol.handle('nota-online', (req) => proxyStream(onlineIdFrom(req.url), req.headers.get('range')).catch(() => new Response('error', { status: 502 })))
@@ -152,6 +191,15 @@ app.whenReady().then(() => {
     try { await shell.trashItem(p); return true } catch { return false }
   })
   ipcMain.on('file:reveal', (_e, p: string) => { if (typeof p === 'string' && AUDIO.test(p)) shell.showItemInFolder(p) })
+  ipcMain.on('settings:tray', (_e, on: boolean) => { closeToTray = !!on })
+  ipcMain.on('player:state', (_e, s: { title: string; artist: string; playing: boolean }) => {
+    trayState.title = String(s.title ?? '').slice(0, 80); trayState.artist = String(s.artist ?? '').slice(0, 80); trayState.playing = !!s.playing
+    updateTray()
+  })
+  ipcMain.on('window:mini', (_e, on: boolean) => setMini(!!on))
+  ipcMain.handle('cache:stats', cacheStats)
+  ipcMain.handle('cache:clear', async () => { await clearCache() })
+  ipcMain.on('cache:limit', (_e, mb: number) => setCacheLimitMb(Number(mb) || 0))
   ipcMain.handle('art:colors', (_e, url: string) => artColors(url))
   ipcMain.handle('translate:lines', (_e, lines: string[], language: string) => translateLines(lines, language))
   ipcMain.handle('translate:languages', () => TARGET_LANGUAGES)
@@ -215,11 +263,13 @@ app.whenReady().then(() => {
   ipcMain.handle('app:version', () => app.getVersion())
 
   createWindow()
+  createTray()
   if (!process.env['NOTA_SMOKE']) void maybeUpdateYtDlp()
   if (process.env['NOTA_SMOKE']) runSmoke()
 
 })
 
+app.on('before-quit', () => { quitting = true })
 app.on('window-all-closed', () => app.quit())
 
 // QA harness: NOTA_SMOKE=<outDir> runs UI steps from NOTA_STEPS (JSON [{js, wait, shot}]) and saves screenshots.

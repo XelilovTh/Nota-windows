@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { useStore, current, allTracks, snapshot, rescan } from './state/store'
+import { useStore, current, allTracks, snapshot, rescan, notify } from './state/store'
 import { Toast } from './components/Toast'
 import { initMediaKeys, restore, toggle, next, prev, applyVolume } from './state/player'
 import { PlayerBar } from './components/PlayerBar'
@@ -7,6 +7,7 @@ import { GlassSurface } from './components/Glass'
 import { NowPlaying } from './components/NowPlaying'
 import { Icon } from './components/Icon'
 import { LensDefs } from './components/ui'
+import { MiniPlayer } from './components/MiniPlayer'
 import { Home, Library, Search, Settings } from './screens/Screens'
 import { Playlists } from './screens/Playlists'
 import { Charts } from './screens/Charts'
@@ -19,6 +20,8 @@ const TABS = [
 
 const NAV_STEP = 48 // item height 44 + gap 4
 
+function setMini(on: boolean): void { useStore.getState().set({ mini: on }); window.nota.setMini(on) }
+
 export function App() {
   const tab = useStore((s) => s.tab)
   const setTab = (t: (typeof TABS)[number][0]): void => useStore.getState().set({ tab: t })
@@ -29,11 +32,17 @@ export function App() {
   useEffect(() => {
     void (async () => {
       const d = (await window.nota.storeGet()) as Partial<ReturnType<typeof useStore.getState>>
-      const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], offlineLocation: 'app' as const, updateCheck: true, ...(d.settings ?? {}) }
+      const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], offlineLocation: 'app' as const, updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, closeToTray: true, ...(d.settings ?? {}) }
       useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], online: d.online ?? {}, overrides: d.overrides ?? {}, offline: d.offline ?? {}, stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1 })
       applyVolume()
       window.nota.onScanProgress((n) => useStore.getState().set({ scanCount: n }))
       initMediaKeys()
+      window.nota.setCloseToTray(settings.closeToTray)
+      window.nota.setCacheLimit(settings.streamCacheMb)
+      window.nota.onMedia((c) => {
+        if (c === 'mini') setMini(true)
+        else if (c === 'tray-hint' && !localStorage.getItem('trayHint')) { localStorage.setItem('trayHint', '1'); notify('Nota keeps playing in the tray. Right-click the tray icon to quit.') }
+      })
       window.nota.onDownloadProgress((id, pct) => { const s = useStore.getState(); s.set({ downloads: { ...s.downloads, [id]: pct } }) })
       if (settings.folders.length) await rescan(settings.folders)
       restore(allTracks(useStore.getState()))
@@ -103,8 +112,16 @@ export function App() {
     return () => { document.removeEventListener('pointermove', move); cancelAnimationFrame(raf) }
   }, [])
 
+  const mini = useStore((s) => s.mini)
+  const title = useStore((s) => current(s)?.title ?? '')
+  const artist = useStore((s) => current(s)?.artist ?? '')
+  const playing = useStore((s) => s.playing)
+  // Tray tooltip/menu mirror what is playing.
+  useEffect(() => { window.nota.playerState({ title, artist, playing }) }, [title, artist, playing])
+
   const idx = TABS.findIndex((t) => t[0] === tab)
   const Screen = TABS[idx][3]
+  if (mini) return (<><div className="ambient" aria-hidden><i /><i /><i /></div><MiniPlayer onExpand={() => setMini(false)} /><Toast /></>)
   return (
     <>
       <div className="ambient" aria-hidden><i /><i /><i /></div>
@@ -120,6 +137,9 @@ export function App() {
               </button>
             ))}
           </nav>
+          <div className="side-foot">
+            <button className="nav" onClick={() => setMini(true)} title="Mini player"><Icon name="mini" size={22} />Mini player</button>
+          </div>
         </GlassSurface>
         <main className="content"><div className="screen" key={tab}><Screen /></div></main>
         <PlayerBar onOpen={() => setNp('open')} />

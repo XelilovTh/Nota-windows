@@ -54,6 +54,10 @@
         "filter": [
           "yt-dlp.exe"
         ]
+      },
+      {
+        "from": "build/icon.png",
+        "to": "icon.png"
       }
     ],
     "win": {

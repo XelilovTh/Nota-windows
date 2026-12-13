@@ -5,7 +5,7 @@ import type { Track } from '@shared/types'
 export type Repeat = 'off' | 'all' | 'one'
 export type TabId = 'home' | 'charts' | 'playlists' | 'search' | 'library' | 'settings'
 export type ThemeMode = 'system' | 'light' | 'dark'
-export interface Settings { themeMode: ThemeMode; hideShortTracks: boolean; folders: string[]; offlineLocation: 'app' | 'music'; updateCheck: boolean }
+export interface Settings { themeMode: ThemeMode; hideShortTracks: boolean; folders: string[]; offlineLocation: 'app' | 'music'; updateCheck: boolean; crossfadeSec: number; streamCacheMb: number; closeToTray: boolean }
 export interface Playlist { id: string; name: string; trackIds: number[] }
 
 interface State {
@@ -37,6 +37,8 @@ interface State {
   downloads: Record<string, number>
   toast: string | null
   tab: TabId
+  /** Compact always-on-top player window. */
+  mini: boolean
   /** Playlist screen selection: 'fav' | 'most' | 'recent' | playlist id | null (overview). */
   playlistSel: string | null
   /** Sleep timer mode: pause when the current track ends. */
@@ -47,7 +49,7 @@ interface State {
 
 export const useStore = create<State>((set) => ({
   tracks: [],
-  settings: { themeMode: 'system', hideShortTracks: true, folders: [], offlineLocation: 'app', updateCheck: true },
+  settings: { themeMode: 'system', hideShortTracks: true, folders: [], offlineLocation: 'app', updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, closeToTray: true },
   favorites: [],
   playlists: [],
   queue: [],
@@ -69,6 +71,7 @@ export const useStore = create<State>((set) => ({
   downloads: {},
   toast: null,
   tab: 'home',
+  mini: false,
   playlistSel: null,
   stopAfterTrack: false,
   update: null,

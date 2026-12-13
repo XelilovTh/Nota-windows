@@ -244,3 +244,5 @@ input[type=range]:hover::-webkit-slider-runnable-track { height: 7px; } input[ty
 .menu-new { display: flex; align-items: center; gap: 6px; padding: 4px 6px; } .menu-new .field { padding: 8px 12px; border-radius: var(--radius-pill); }
 .danger-btn { background: var(--error); color: #fff; box-shadow: 0 8px 20px -10px var(--error); }
 .shelf::-webkit-scrollbar { height: 8px; } .shelf::-webkit-scrollbar-thumb { border-width: 2px; }
+.mini .info { gap: 4px; } .mini .controls button { width: 34px; height: 34px; } .mini .controls .play { width: 40px; height: 40px; }
+.mini { margin-top: 36px; height: calc(100% - 42px); }

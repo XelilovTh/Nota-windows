@@ -7,6 +7,7 @@ import { GlassSurface, GlassDialog } from './Glass'
 import { LyricsPanel } from './LyricsPanel'
 import { Icon } from './Icon'
 import { Range, Segmented } from './ui'
+import { Visualizer } from './Visualizer'
 import { fmt } from '../util'
 
 interface Props { closing: boolean; onClose: () => void; onClosed: () => void }
@@ -38,6 +39,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
       <div className="np-left">
         <div className={`np-art ${s.playing ? '' : 'paused'}`}><Art track={t} size={340} /></div>
         <div className="np-title title">{t.title}</div><div className="muted">{t.artist}</div>
+        <Visualizer bars={34} className="viz-big" />
         <div className="seek"><span className="tnum small muted">{fmt(s.positionMs)}</span>
           <Range label="Seek" min={0} max={1000} value={pct * 10} onChange={(v) => seek((v / 1000) * s.durationMs)} />
           <span className="tnum small muted">{fmt(s.durationMs)}</span></div>

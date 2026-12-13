@@ -4,6 +4,7 @@ import { GlassSurface } from './Glass'
 import { Art } from './Art'
 import { Icon } from './Icon'
 import { Range } from './ui'
+import { Visualizer } from './Visualizer'
 import { fmt } from '../util'
 
 /** Clicking anywhere on the bar opens the full player, except on the controls themselves. */
@@ -36,7 +37,7 @@ export function PlayerBar({ onOpen }: { onOpen: () => void }) {
           <Range label="Seek" min={0} max={1000} value={prog * 10} onChange={(v) => seek((v / 1000) * s.durationMs)} />
           <span className="tnum small muted">{fmt(s.durationMs)}</span></div>
       </div>
-      <div className="pb-vol" data-nopen><Icon name="volume" size={18} /><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
+      <div className="pb-vol" data-nopen><Visualizer bars={14} className="viz" /><Icon name="volume" size={18} /><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
     </GlassSurface>
   )
 }

@@ -9,7 +9,7 @@
   transition: --accent 1.4s ease, --accent2 1.4s ease;
 
   --primary: #ffffff; --on-primary: #0a0a0a;
-  --bg: #0a0a0c; --bg-veil: rgba(10, 10, 14, .66); --np-veil: rgba(9, 9, 13, .93);
+  --bg: #0a0a0c; --bg-veil: rgba(10, 10, 14, .66); --np-veil: rgba(9, 9, 13, .985);
   --surface: #121214; --on-surface: #f6f6f8;
   --on-surface-variant: #a3a3ad; --outline: #2a2a30;
   --container: #18181c; --container-high: #202026; --container-highest: #2a2a31;
@@ -37,7 +37,7 @@
 
 :root[data-theme='light'] {
   --primary: #111114; --on-primary: #ffffff;
-  --bg: #f4f4f7; --bg-veil: rgba(244, 244, 248, .84); --np-veil: rgba(246, 246, 250, .94);
+  --bg: #f4f4f7; --bg-veil: rgba(244, 244, 248, .84); --np-veil: rgba(246, 246, 250, .985);
   --surface: #ffffff; --on-surface: #131316;
   --on-surface-variant: #62626d; --outline: #dcdce2;
   --container: #f0f0f4; --container-high: #e8e8ee; --container-highest: #dedee6;

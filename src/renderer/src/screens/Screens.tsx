@@ -6,7 +6,7 @@ import { TrackList } from '../components/TrackList'
 import { GlassSurface, GlassDialog } from '../components/Glass'
 import { Art } from '../components/Art'
 import { Icon } from '../components/Icon'
-import { Segmented, Select, Setting, Switch } from '../components/ui'
+import { Range, Segmented, Select, Setting, Switch } from '../components/ui'
 
 const plural = (n: number, one: string, many = one + 's'): string => `${n} ${n === 1 ? one : many}`
 
@@ -180,9 +180,19 @@ export function Settings() {
       <button className="btn-ghost" disabled={scanning || !settings.folders.length} onClick={() => void rescan()}><Icon name="refresh" size={16} />{scanning ? `Scanning… ${scanCount || ''}` : 'Rescan'}</button></div>
     <Setting title="Hide short tracks" desc="Skip files shorter than 30 seconds (voice notes, clips)."><Switch label="Hide short tracks" checked={settings.hideShortTracks} onChange={(v) => { set({ settings: { ...settings, hideShortTracks: v } }); void persist().then(() => rescan()) }} /></Setting>
 
+    <h2>Playback</h2>
+    <Setting title="Crossfade" desc={settings.crossfadeSec ? `Songs overlap by ${settings.crossfadeSec} seconds.` : 'Off: songs play back to back.'}>
+      <div className="row-form" style={{ margin: 0 }}><Range label="Crossfade seconds" min={0} max={12} value={settings.crossfadeSec} style={{ width: 160 }} onChange={(v) => save({ crossfadeSec: v })} /><span className="tnum small muted" style={{ width: 32 }}>{settings.crossfadeSec ? `${settings.crossfadeSec}s` : 'Off'}</span></div>
+    </Setting>
+
+    <h2>Window</h2>
+    <Setting title="Keep playing in the tray" desc="Closing the window hides Nota to the system tray instead of quitting."><Switch label="Keep playing in the tray" checked={settings.closeToTray} onChange={(v) => { save({ closeToTray: v }); window.nota.setCloseToTray(v) }} /></Setting>
+    <div className="row-form"><button className="btn-ghost" onClick={() => { useStore.getState().set({ mini: true }); window.nota.setMini(true) }}><Icon name="mini" size={16} />Open mini player</button></div>
+
     <AiKeys />
 
     <h2>Online &amp; Offline Storage</h2>
+    <CacheSetting />
     <Setting title="Download location" desc="Where downloaded online tracks are saved."><Select label="Offline storage location" value={settings.offlineLocation} onChange={(v) => save({ offlineLocation: v })} options={[['app', 'App data (private)'], ['music', 'Music/Nota folder']]} /></Setting>
 
     <About />
@@ -267,4 +277,22 @@ function Feedback({ onClose, version }: { onClose: () => void; version: string }
     <div className="muted small">Also sent: app version {version} and your Windows version.</div>
     <div className="row-form"><button className="btn" disabled={busy || message.trim().length < 3} onClick={send}>{busy ? 'Sending…' : 'Send'}</button><button className="btn-ghost" onClick={onClose}>Cancel</button></div>
   </GlassDialog>)
+}
+
+const mb = (b: number): string => (b > 1e9 ? `${(b / 1e9).toFixed(1)} GB` : `${Math.round(b / 1e6)} MB`)
+
+function CacheSetting() {
+  const { settings, set } = useStore()
+  const [stats, setStats] = useState({ bytes: 0, files: 0 })
+  const refresh = (): Promise<void> => window.nota.cacheStats().then(setStats)
+  useEffect(() => { void refresh() }, [])
+  const change = (v: number): void => { set({ settings: { ...settings, streamCacheMb: v } }); window.nota.setCacheLimit(v); void persist() }
+  return (
+    <Setting title="Stream cache" desc={`${settings.streamCacheMb ? `Up to ${settings.streamCacheMb >= 1000 ? `${settings.streamCacheMb / 1000} GB` : `${settings.streamCacheMb} MB`}` : 'Off'} · using ${mb(stats.bytes)} (${plural(stats.files, 'song')}). Replays and seeks are served from disk.`}>
+      <div className="row-form" style={{ margin: 0 }}>
+        <Range label="Stream cache size" min={0} max={2000} value={settings.streamCacheMb} style={{ width: 140 }} onChange={(v) => change(Math.round(v / 100) * 100)} />
+        <button className="btn-ghost" onClick={() => { void window.nota.clearCache().then(refresh).then(() => notify('Stream cache cleared.')) }}>Clear</button>
+      </div>
+    </Setting>
+  )
 }
