@@ -58,14 +58,14 @@ export function Playlists() {
   if (sel === null) {
     const cards: [Sel, string, Track[]][] = [['fav', 'Favorites', auto.fav], ['most', 'Most Played', auto.most], ['recent', 'Recently Played', auto.recent]]
     return (<><h1>Playlists</h1>
+      <h2>New playlist</h2>
+      <div className="row-form wrap" style={{ marginBottom: 'var(--section-gap)' }}><input className="field" style={{ marginBottom: 0 }} placeholder="Playlist name" aria-label="Playlist name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn" disabled={!name.trim()} onClick={create}>Create</button>
+        <button className="btn-ghost" onClick={async () => { const id = await importPlaylist(); if (id) setSel(id) }}><Icon name="upload" size={16} />Import .m3u</button>
+        <button className="btn-ghost" onClick={() => setLinkOpen(true)}><Icon name="plus" size={16} />Import link</button></div>
       <div className="grid">
         {cards.map(([id, label, ts], n) => <Card key={id} index={n} cover={<Mosaic tracks={ts} />} title={label} subtitle={ts.length === 1 ? '1 track' : `${ts.length} tracks`} onOpen={() => setSel(id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} />)}
         {playlists.map((pl, n) => { const ts = pick(pl.trackIds); return <Card key={pl.id} index={n + 3} cover={<Mosaic tracks={ts} name={pl.name} />} title={pl.name} subtitle={ts.length === 1 ? '1 track' : `${ts.length} tracks`} onOpen={() => setSel(pl.id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} /> })}
       </div>
-      <h2>New playlist</h2>
-      <div className="row-form wrap"><input className="field" style={{ marginBottom: 0 }} placeholder="Playlist name" aria-label="Playlist name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn" disabled={!name.trim()} onClick={create}>Create</button>
-        <button className="btn-ghost" onClick={async () => { const id = await importPlaylist(); if (id) setSel(id) }}><Icon name="upload" size={16} />Import .m3u</button>
-        <button className="btn-ghost" onClick={() => setLinkOpen(true)}><Icon name="plus" size={16} />Import link</button></div>
       {linkOpen && <GlassDialog onClose={() => { if (!linkBusy) setLinkOpen(false) }}>
         <button className="icon dialog-x" aria-label="Close" disabled={linkBusy} onClick={() => setLinkOpen(false)}><Icon name="close" size={18} /></button>
         <h2>Import playlist from link</h2>
