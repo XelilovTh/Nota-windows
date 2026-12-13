@@ -41,3 +41,7 @@ version (see `LICENSE`). It is distributed in the hope that it will be useful, b
 - **Online services** (YouTube, Deezer, LRCLIB, translation providers, Gemini/Groq with your own key) are not part of Nota
   and are used under their own terms. Nota is not affiliated with or endorsed by any of them, and does not host media.
 - Regenerate the notices after changing dependencies: `npm run notices`.
+
+## Code signing
+See [CODE_SIGNING_POLICY.md](CODE_SIGNING_POLICY.md). Releases are currently unsigned, so Windows SmartScreen may show
+"Windows protected your PC": choose **More info > Run anyway** after checking the SHA-256 in the release's `SHA256SUMS.txt`.

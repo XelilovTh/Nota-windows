@@ -1,12 +1,18 @@
 name: Release
 
 # A GitHub Release is created only by pushing a version tag (v*), e.g. `git tag v0.1.0 && git push origin v0.1.0`.
+#
+# Code signing (optional): once the project is approved by SignPath Foundation, set the repository variables
+# SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG, SIGNPATH_SIGNING_POLICY_SLUG and the secret SIGNPATH_API_TOKEN
+# (Settings > Secrets and variables > Actions). Until SIGNPATH_ORGANIZATION_ID is set the installer is released unsigned.
+# See CODE_SIGNING_POLICY.md. Check the input names below against https://docs.signpath.io when you wire it up.
 on:
   push:
     tags: ['v*']
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   windows:
@@ -25,10 +31,40 @@ jobs:
           v="$(node -p "require('./package.json').version")"
           [ "v$v" = "${GITHUB_REF_NAME}" ] || { echo "Tag ${GITHUB_REF_NAME} does not match package.json version $v"; exit 1; }
       - run: npm run dist
+
+      - name: Upload unsigned installer
+        id: unsigned
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-installer
+          path: release/Nota-Windows-*-setup.exe
+          if-no-files-found: error
+
+      - name: Sign with SignPath
+        if: ${{ vars.SIGNPATH_ORGANIZATION_ID != '' }}
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: ${{ vars.SIGNPATH_SIGNING_POLICY_SLUG }}
+          github-artifact-id: ${{ steps.unsigned.outputs.artifact-id }}
+          wait-for-completion: true
+          output-artifact-directory: signed
+
+      - name: Choose the file to publish and compute its checksum
+        shell: bash
+        run: |
+          mkdir -p publish
+          if [ -d signed ] && ls signed/*.exe >/dev/null 2>&1; then cp signed/*.exe publish/; echo "SIGNED=yes" >> "$GITHUB_ENV"
+          else cp release/Nota-Windows-*-setup.exe publish/; echo "SIGNED=no" >> "$GITHUB_ENV"; fi
+          (cd publish && sha256sum *.exe > SHA256SUMS.txt && cat SHA256SUMS.txt)
+
       - name: Create release
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release create "${GITHUB_REF_NAME}" release/Nota-Windows-*-setup.exe \
-            --title "Nota for Windows ${GITHUB_REF_NAME}" --generate-notes
+          note="SHA-256 checksums are in SHA256SUMS.txt. Code signed: ${SIGNED}. If Windows SmartScreen warns about an unsigned build, choose More info > Run anyway after verifying the checksum."
+          gh release create "${GITHUB_REF_NAME}" publish/*.exe publish/SHA256SUMS.txt \
+            --title "Nota for Windows ${GITHUB_REF_NAME}" --generate-notes --notes "$note"
