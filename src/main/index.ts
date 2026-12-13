@@ -1,4 +1,4 @@
-import { app, BrowserWindow, ipcMain, dialog, protocol, screen, shell, Tray, Menu, nativeImage } from 'electron'
+import { app, BrowserWindow, ipcMain, dialog, protocol, screen, shell, Tray, Menu, nativeImage, Notification } from 'electron'
 import { join, extname } from 'path'
 import { readFile, writeFile, mkdir, stat, unlink, rename, readdir } from 'fs/promises'
 import { writeFileSync, renameSync, readFileSync, mkdirSync } from 'fs'
@@ -43,12 +43,19 @@ app.on('second-instance', () => { if (win) { if (!win.isVisible()) win.show(); i
 let win: BrowserWindow | null = null
 let tray: Tray | null = null
 let quitting = false
-let closeToTray = true
+let closeToTray = false
+let trayNotified = false
 let miniPrev: { bounds: Electron.Rectangle; maximized: boolean } | null = null
 const trayState = { title: '', artist: '', playing: false }
 const iconPath = (): string => (app.isPackaged ? join(process.resourcesPath, 'icon.png') : join(app.getAppPath(), 'build', 'icon.png'))
 const toRenderer = (cmd: string): void => { win?.webContents.send('media', cmd) }
-const showWindow = (): void => { if (!win) return; if (!win.isVisible()) win.show(); if (win.isMinimized()) win.restore(); win.focus() }
+const showWindow = (): void => {
+  if (!win) return
+  if (miniPrev) { setMini(false); toRenderer('mini-off') } // "Show Nota" always brings back the full window
+  if (!win.isVisible()) win.show()
+  if (win.isMinimized()) win.restore()
+  win.focus()
+}
 
 function updateTray(): void {
   if (!tray) return
@@ -61,7 +68,7 @@ function updateTray(): void {
     { label: 'Previous', click: () => toRenderer('prev') },
     { type: 'separator' },
     { label: 'Show Nota', click: showWindow },
-    { label: 'Mini player', click: () => { showWindow(); win?.webContents.send('media', 'mini') } },
+    { label: 'Mini player', click: () => { if (!win) return; if (!win.isVisible()) win.show(); win.webContents.send('media', 'mini') } },
     { type: 'separator' },
     { label: 'Quit', click: () => { quitting = true; app.quit() } }
   ]))
@@ -81,10 +88,12 @@ function setMini(on: boolean): void {
     miniPrev = { bounds: win.getBounds(), maximized: win.isMaximized() }
     if (miniPrev.maximized) win.unmaximize()
     win.setMinimumSize(380, 150)
+    win.setMaximizable(false) // a stretched mini layout is a dead end; keep it a mini window
     win.setBounds({ width: 460, height: 160, x: Math.max(0, miniPrev.bounds.x + miniPrev.bounds.width - 480), y: miniPrev.bounds.y + 20 })
     win.setAlwaysOnTop(true, 'floating')
   } else if (!on && miniPrev) {
     win.setAlwaysOnTop(false)
+    win.setMaximizable(true)
     win.setMinimumSize(900, 600)
     win.setBounds(miniPrev.bounds)
     if (miniPrev.maximized) win.maximize()
@@ -147,7 +156,11 @@ function createWindow(): void {
   if (ws.maximized) win.maximize()
   win.on('close', (e) => {
     if (!miniPrev) saveWinState()
-    if (!quitting && closeToTray && tray) { e.preventDefault(); win?.hide(); win?.webContents.send('media', 'tray-hint') }
+    if (!quitting && closeToTray && tray) {
+      e.preventDefault(); win?.hide()
+      // The window is gone, so an in-app toast would never be seen: use a Windows notification (once per session).
+      if (!trayNotified && Notification.isSupported()) { trayNotified = true; new Notification({ title: 'Nota is still running', body: 'Music keeps playing from the system tray. Right-click the tray icon to quit.' }).show() }
+    }
   })
   win.webContents.setWindowOpenHandler(({ url }) => {
     openExternalSafe(url)

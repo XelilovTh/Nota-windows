@@ -5,7 +5,7 @@ import type { Track } from '@shared/types'
 export type Repeat = 'off' | 'all' | 'one'
 export type TabId = 'home' | 'charts' | 'playlists' | 'search' | 'library' | 'settings'
 export type ThemeMode = 'system' | 'light' | 'dark'
-export interface Settings { themeMode: ThemeMode; hideShortTracks: boolean; folders: string[]; offlineLocation: 'app' | 'music'; updateCheck: boolean; crossfadeSec: number; streamCacheMb: number; closeToTray: boolean }
+export interface Settings { themeMode: ThemeMode; hideShortTracks: boolean; folders: string[]; offlineLocation: 'app' | 'music'; updateCheck: boolean; crossfadeSec: number; streamCacheMb: number; trayOnClose: boolean }
 export interface Playlist { id: string; name: string; trackIds: number[] }
 
 interface State {
@@ -39,6 +39,8 @@ interface State {
   downloads: Record<string, number>
   toast: string | null
   tab: TabId
+  /** Full player: open / closing (CSS exit animation) / closed. */
+  np: 'closed' | 'open' | 'closing'
   /** Compact always-on-top player window. */
   mini: boolean
   /** Playlist screen selection: 'fav' | 'most' | 'recent' | playlist id | null (overview). */
@@ -51,7 +53,7 @@ interface State {
 
 export const useStore = create<State>((set) => ({
   tracks: [],
-  settings: { themeMode: 'system', hideShortTracks: true, folders: [], offlineLocation: 'app', updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, closeToTray: true },
+  settings: { themeMode: 'system', hideShortTracks: true, folders: [], offlineLocation: 'app', updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, trayOnClose: false },
   favorites: [],
   playlists: [],
   queue: [],
@@ -74,6 +76,7 @@ export const useStore = create<State>((set) => ({
   downloads: {},
   toast: null,
   tab: 'home',
+  np: 'closed',
   mini: false,
   playlistSel: null,
   stopAfterTrack: false,

@@ -3,7 +3,8 @@ import type { Track } from '@shared/types'
 import { useStore, persist, notify, useAllTracks, addFolders, removeFolder, rescan, type ThemeMode } from '../state/store'
 import { playQueue, toggle } from '../state/player'
 import { TrackList } from '../components/TrackList'
-import { GlassSurface, GlassDialog } from '../components/Glass'
+import { GlassDialog } from '../components/Glass'
+import { Card } from '../components/Card'
 import { Art } from '../components/Art'
 import { Icon } from '../components/Icon'
 import { Range, Segmented, Select, Setting, Switch } from '../components/ui'
@@ -16,7 +17,7 @@ function EmptyLibrary() {
   if (tracks.length) return null
   if (scanning) return <div><p className="muted pad">Scanning your music… {scanCount ? `${plural(scanCount, 'song')} found` : ''}</p>{[0, 1, 2, 3].map((i) => <div key={i} className="skeleton" style={{ opacity: 1 - i * 0.2 }} />)}</div>
   return (
-    <GlassSurface className="empty">
+    <div className="empty">
       <svg className="vinyl" viewBox="0 0 100 100" aria-hidden><circle cx="50" cy="50" r="48" fill="var(--container-high)" /><circle cx="50" cy="50" r="40" fill="none" stroke="var(--control-border)" strokeWidth="1.2" /><circle cx="50" cy="50" r="31" fill="none" stroke="var(--control-border)" strokeWidth="1.2" /><circle cx="50" cy="50" r="22" fill="none" stroke="var(--control-border)" strokeWidth="1.2" /><circle cx="50" cy="50" r="14" fill="var(--accent)" /><circle cx="50" cy="50" r="3" fill="var(--bg)" /></svg>
       <h2>{settings.folders.length ? 'No songs found' : 'Add your music'}</h2>
       <p className="muted">
@@ -25,7 +26,7 @@ function EmptyLibrary() {
           : 'Pick the folders where your music lives and Nota will build your library. You can also explore Charts and Online search without adding anything.'}
       </p>
       <div className="row-form"><button className="btn" onClick={() => void addFolders()}><Icon name="plus" size={18} />Add music folder</button></div>
-    </GlassSurface>
+    </div>
   )
 }
 
@@ -67,7 +68,7 @@ export function Library() {
       <Segmented value={view} onChange={(v) => { setView(v); setOpen(null) }} options={[['songs', 'Songs'], ['albums', 'Albums'], ['folders', 'Folders']]} />
       {view === 'songs' && <TrackList tracks={sorted} />}
       {view !== 'songs' && open === null && <div className="grid">{groups.map((g, i) => (
-        <GlassSurface key={g.key} className="card" style={{ ['--i' as string]: i }} onClick={() => setOpen(g.key)}><Art track={g.tracks[0]} size={120} /><div className="title">{g.label}</div><div className="muted small">{plural(g.tracks.length, 'track')}</div></GlassSurface>))}</div>}
+        <Card key={g.key} index={i} cover={<Art track={g.tracks[0]} size={170} />} title={g.label} subtitle={plural(g.tracks.length, 'track')} onOpen={() => setOpen(g.key)} onPlay={() => playQueue(g.tracks, 0)} />))}</div>}
       {view !== 'songs' && open !== null && <><button className="btn-ghost" onClick={() => setOpen(null)}><Icon name="down" size={16} style={{ transform: 'rotate(90deg)' }} />Back</button><h2>{groups.find((g) => g.key === open)?.label}</h2><TrackList tracks={groups.find((g) => g.key === open)?.tracks ?? []} /></>}
     </>}
   </>)
@@ -93,7 +94,7 @@ export function Home() {
     <h1>{greeting()}</h1>
     <EmptyLibrary />
     {hero && (
-      <GlassSurface className="hero">
+      <div className="hero" style={{ ['--art' as string]: hero.artworkUrl ? `url("${hero.artworkUrl}")` : 'none' }}>
         <Art track={hero} size={132} />
         <div className="grow">
           <div className="eyebrow">{cur ? (playing ? 'Now playing' : 'Paused') : 'Continue listening'}</div>
@@ -103,21 +104,19 @@ export function Home() {
             <button className="btn" onClick={() => (cur ? toggle() : playQueue(played.length ? played : [hero], 0))}><Icon name={cur && playing ? 'pause' : 'play'} size={18} />{cur && playing ? 'Pause' : 'Play'}</button>
           </div>
         </div>
-      </GlassSurface>
+      </div>
     )}
     <h2>Your music</h2>
     <div className="quick">
-      {([['fav', 'Favorites', 'heart', plural(favCount, 'song')], ['most', 'Most played', 'chart', plural(mostCount, 'song')], ['recent', 'Recently played', 'refresh', plural(recent.length, 'song')]] as const).map(([id, label, icon, sub]) => (
-        <GlassSurface key={id} className="clickable" onClick={() => go(id)}>
+      {([['fav', 'Favorites', 'heart', plural(favCount, 'song')], ['most', 'Most played', 'chart', plural(mostCount, 'song')], ['recent', 'Recently played', 'refresh', plural(recent.length, 'song')]] as const).map(([id, label, icon, sub], n) => (
+        <div key={id} className="tile" role="button" tabIndex={0} style={{ ['--i' as string]: n }} onClick={() => go(id)} onKeyDown={(e) => { if (e.key === 'Enter') go(id) }}>
           <span className="ico"><Icon name={icon} size={22} /></span><div><div>{label}</div><div className="muted small">{sub}</div></div>
-        </GlassSurface>))}
+        </div>))}
     </div>
     {charts.length > 0 && <>
       <div className="head"><h2>Top charts</h2><button className="btn-ghost" onClick={() => useStore.getState().set({ tab: 'charts' })}>See all<Icon name="chevronR" size={16} /></button></div>
       <div className="shelf">{charts.map((t, i) => (
-        <GlassSurface key={t.id} className="card clickable" style={{ ['--i' as string]: i }} onClick={() => playQueue(charts, i)}>
-          <Art track={t} size={140} /><div className="title">{t.title}</div><div className="muted small title">{t.artist}</div>
-        </GlassSurface>))}</div>
+        <Card key={t.id} index={i} cover={<Art track={t} size={160} />} title={t.title} subtitle={t.artist} onOpen={() => playQueue(charts, i)} onPlay={() => playQueue(charts, i)} />))}</div>
     </>}
     {played.length > 0 && <><h2>Recently played</h2><TrackList tracks={played} /></>}
     {added.length > 0 && <><h2>Recently added</h2><TrackList tracks={added} /></>}
@@ -186,7 +185,7 @@ export function Settings() {
     </Setting>
 
     <h2>Window</h2>
-    <Setting title="Keep playing in the tray" desc="Closing the window hides Nota to the system tray instead of quitting."><Switch label="Keep playing in the tray" checked={settings.closeToTray} onChange={(v) => { save({ closeToTray: v }); window.nota.setCloseToTray(v) }} /></Setting>
+    <Setting title="Keep playing in the tray" desc="Off: closing the window quits Nota. On: it hides to the system tray and music continues (right-click the tray icon to quit)."><Switch label="Keep playing in the tray" checked={settings.trayOnClose} onChange={(v) => { save({ trayOnClose: v }); window.nota.setCloseToTray(v) }} /></Setting>
     <div className="row-form"><button className="btn-ghost" onClick={() => { useStore.getState().set({ mini: true }); window.nota.setMini(true) }}><Icon name="mini" size={16} />Open mini player</button></div>
 
     <AiKeys />

@@ -21,6 +21,8 @@
   --sheen-top: rgba(255, 255, 255, .10); --spot: rgba(255, 255, 255, .11);
   --shadow: rgba(0, 0, 0, .38);
   --sel-bg: rgba(255, 255, 255, .12); --control-border: rgba(255, 255, 255, .18);
+  /* frameless fills: controls are shapes, not outlines */
+  --fill: rgba(255, 255, 255, .075); --fill-hover: rgba(255, 255, 255, .13); --line: rgba(255, 255, 255, .07);
   --track: rgba(255, 255, 255, .16); --ly-dim: .35; --focus: rgba(255, 255, 255, .85);
   --amb-a: .34; --amb-base: rgba(10, 10, 14, .0);
 
@@ -49,6 +51,7 @@
   --sheen-top: rgba(255, 255, 255, .8); --spot: rgba(255, 255, 255, .75);
   --shadow: rgba(40, 40, 80, .16);
   --sel-bg: rgba(20, 20, 40, .08); --control-border: rgba(0, 0, 0, .20);
+  --fill: rgba(20, 20, 50, .055); --fill-hover: rgba(20, 20, 50, .10); --line: rgba(20, 20, 50, .08);
   --track: rgba(0, 0, 0, .14); --ly-dim: .55; --focus: rgba(0, 0, 0, .8);
   --amb-a: .26;
 }

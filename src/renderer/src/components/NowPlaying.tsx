@@ -1,13 +1,14 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useStore, current, toggleFavorite, remember, persist } from '../state/store'
 import { toggle, next, prev, seek, jumpTo, setVolume, removeFromQueue, clearUpcoming } from '../state/player'
 import { useSleep } from '../state/sleep'
 import { Art } from './Art'
-import { GlassSurface, GlassDialog } from './Glass'
+import { GlassDialog } from './Glass'
 import { LyricsPanel } from './LyricsPanel'
 import { Icon } from './Icon'
 import { Range, Segmented } from './ui'
 import { Visualizer } from './Visualizer'
+import { canMorph } from '../state/ui'
 import { fmt } from '../util'
 
 interface Props { closing: boolean; onClose: () => void; onClosed: () => void }
@@ -19,6 +20,16 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
   const [panel, setPanel] = useState<'lyrics' | 'queue'>('lyrics')
   const [sleepOpen, setSleepOpen] = useState(false)
   const [, tick] = useState(0)
+  const art = useRef<HTMLDivElement>(null)
+  const morph = canMorph()
+  // The cover leans toward the pointer (a little parallax, resets when it leaves).
+  const tilt = (e: React.PointerEvent): void => {
+    const el = art.current; if (!el) return
+    const r = el.getBoundingClientRect()
+    el.style.setProperty('--ry', `${(((e.clientX - r.left) / r.width) - 0.5) * 14}deg`)
+    el.style.setProperty('--rx', `${-(((e.clientY - r.top) / r.height) - 0.5) * 14}deg`)
+  }
+  const untilt = (): void => { art.current?.style.removeProperty('--rx'); art.current?.style.removeProperty('--ry') }
   // Live countdown while a timer is running.
   useEffect(() => {
     if (!sleep.endsAt) return
@@ -33,11 +44,11 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
   const cycleRepeat = (): void => { s.set({ repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' }); void persist() }
 
   return (
-    <div className={`np ${closing ? 'np-out' : 'np-in'}`} onAnimationEnd={(e) => { if (closing && e.target === e.currentTarget) onClosed() }}>
+    <div className={`np ${morph ? '' : closing ? 'np-out' : 'np-in'}`} onAnimationEnd={(e) => { if (closing && e.target === e.currentTarget) onClosed() }}>
       {t.artworkUrl && <div className="np-bg" style={{ backgroundImage: `url(${t.artworkUrl})` }} />}
       <button className="np-close" onClick={onClose} title="Close (Esc)" aria-label="Close player"><Icon name="down" size={24} /></button>
-      <div className="np-left">
-        <div className={`np-art ${s.playing ? '' : 'paused'}`}><Art track={t} size={340} /></div>
+      <div className="np-left" onPointerMove={tilt} onPointerLeave={untilt}>
+        <div ref={art} className={`np-art ${s.playing ? '' : 'paused'}`}><Art track={t} size={350} vt="np-art" /></div>
         <div className="np-title title">{t.title}</div><div className="muted">{s.buffering ? 'Loading…' : t.artist}</div>
         <Visualizer bars={34} className="viz-big" />
         <div className="seek"><span className="tnum small muted">{fmt(s.positionMs)}</span>
@@ -56,7 +67,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
           <div className="np-vol"><Icon name="volume" size={18} /><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
         </div>
       </div>
-      <GlassSurface className="np-right">
+      <div className="np-right">
         <div style={{ display: 'flex', alignItems: 'flex-start', gap: 8 }}>
           <Segmented value={panel} onChange={setPanel} options={[['lyrics', 'Lyrics'], ['queue', 'Up next']]} />
           {panel === 'queue' && s.queue.length > 1 && <button className="btn-ghost queue-clear" onClick={clearUpcoming}>Clear queue</button>}
@@ -67,7 +78,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
               <Art track={q} size={40} /><div className="grow"><div className="title">{q.title}</div><div className="muted small">{q.artist}</div></div>
               {i !== s.index && <button className="icon" aria-label={`Remove ${q.title} from queue`} title="Remove from queue" onClick={(e) => { e.stopPropagation(); removeFromQueue(i) }}><Icon name="close" size={18} /></button>}
             </div>))}</div>)}
-      </GlassSurface>
+      </div>
       {sleepOpen && <GlassDialog onClose={() => setSleepOpen(false)}>
         <h2>Sleep timer</h2>
         <div className="row-form wrap">{[5, 15, 30, 45, 60].map((m) => <button key={m} className="btn" onClick={() => { s.set({ stopAfterTrack: false }); sleep.set(m); setSleepOpen(false) }}>{m} min</button>)}

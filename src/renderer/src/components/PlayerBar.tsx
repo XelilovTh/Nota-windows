@@ -11,6 +11,7 @@ import { fmt } from '../util'
 export function PlayerBar({ onOpen }: { onOpen: () => void }) {
   const s = useStore()
   const t = current(s)
+  const morph = s.np === 'closed' ? 'np-art' : undefined // only one element may own the name at a time
   const prog = s.durationMs ? (s.positionMs / s.durationMs) * 100 : 0
   const open = (e: React.MouseEvent): void => {
     if (!t) return
@@ -18,11 +19,11 @@ export function PlayerBar({ onOpen }: { onOpen: () => void }) {
     onOpen()
   }
   return (
-    <GlassSurface elevated className="playerbar" style={{ ['--prog' as string]: prog, cursor: t ? 'pointer' : 'default' }} onClick={open}>
+    <GlassSurface elevated className={`playerbar ${s.playing && !s.buffering ? 'is-playing' : ''}`} style={{ ['--prog' as string]: prog, cursor: t ? 'pointer' : 'default' }} onClick={open}>
       <span className="glow" aria-hidden />
       <div className="pb-track" role={t ? 'button' : undefined} tabIndex={t ? 0 : undefined} aria-label={t ? 'Open player' : undefined}
         onKeyDown={(e) => { if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen() } }}>
-        <Art track={t} size={56} />
+        <Art track={t} size={58} vt={morph} />
         <div className="grow"><div className="title">{t?.title ?? 'Nothing playing'}</div><div className="muted small title">{s.buffering ? 'Loading…' : t?.artist ?? 'Pick a song to start'}</div></div>
       </div>
       <div className="pb-center" data-nopen>

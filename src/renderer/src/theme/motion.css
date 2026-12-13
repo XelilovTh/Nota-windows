@@ -17,3 +17,5 @@
 @keyframes drift3 { from { transform: translate(-6vw, 4vh) scale(.9); } to { transform: translate(8vw, -10vh) scale(1.25); } }
 @keyframes shimmer { from { background-position: 200% 0; } to { background-position: -200% 0; } }
 @keyframes spin { to { transform: rotate(360deg); } }
+@keyframes glowAway { to { opacity: 0; transform: translateY(-80px) scale(1.2); } }
+@keyframes parallaxArt { to { transform: translateY(34px) scale(.92); opacity: .55; } }

@@ -3,7 +3,8 @@ import type { Track } from '@shared/types'
 import { useStore, persist, useAllTracks, shuffled, notify } from '../state/store'
 import { playQueue } from '../state/player'
 import { TrackList } from '../components/TrackList'
-import { GlassSurface, GlassDialog } from '../components/Glass'
+import { GlassDialog } from '../components/Glass'
+import { Card } from '../components/Card'
 import { Art } from '../components/Art'
 import { Icon } from '../components/Icon'
 
@@ -43,10 +44,8 @@ export function Playlists() {
     const cards: [Sel, string, Track[]][] = [['fav', 'Favorites', auto.fav], ['most', 'Most Played', auto.most], ['recent', 'Recently Played', auto.recent]]
     return (<><h1>Playlists</h1>
       <div className="grid">
-        {cards.map(([id, label, ts], n) => <GlassSurface key={id} className="card" style={{ ['--i' as string]: n }} onClick={() => setSel(id)}>
-          <Mosaic tracks={ts} /><div className="title">{label}</div><div className="muted small">{ts.length === 1 ? '1 track' : `${ts.length} tracks`}</div></GlassSurface>)}
-        {playlists.map((p, n) => { const ts = pick(p.trackIds); return <GlassSurface key={p.id} className="card" style={{ ['--i' as string]: n + 3 }} onClick={() => setSel(p.id)}>
-          <Mosaic tracks={ts} /><div className="title">{p.name}</div><div className="muted small">{ts.length === 1 ? '1 track' : `${ts.length} tracks`}</div></GlassSurface> })}
+        {cards.map(([id, label, ts], n) => <Card key={id} index={n} cover={<Mosaic tracks={ts} />} title={label} subtitle={ts.length === 1 ? '1 track' : `${ts.length} tracks`} onOpen={() => setSel(id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} />)}
+        {playlists.map((pl, n) => { const ts = pick(pl.trackIds); return <Card key={pl.id} index={n + 3} cover={<Mosaic tracks={ts} />} title={pl.name} subtitle={ts.length === 1 ? '1 track' : `${ts.length} tracks`} onOpen={() => setSel(pl.id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} /> })}
       </div>
       <h2>New playlist</h2>
       <div className="row-form"><input className="field" style={{ marginBottom: 0 }} placeholder="Playlist name" aria-label="Playlist name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn" onClick={create}>Create</button></div></>)

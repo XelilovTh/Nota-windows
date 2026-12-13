@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
-import { useStore, current, allTracks, snapshot, rescan, notify } from './state/store'
+import { useEffect } from 'react'
+import { useStore, current, allTracks, snapshot, rescan } from './state/store'
 import { Toast } from './components/Toast'
 import { initMediaKeys, restore, toggle, next, prev, applyVolume } from './state/player'
 import { PlayerBar } from './components/PlayerBar'
-import { GlassSurface } from './components/Glass'
+import { openPlayer, closePlayer } from './state/ui'
 import { NowPlaying } from './components/NowPlaying'
 import { Icon } from './components/Icon'
 import { LensDefs } from './components/ui'
@@ -25,23 +25,23 @@ function setMini(on: boolean): void { useStore.getState().set({ mini: on }); win
 export function App() {
   const tab = useStore((s) => s.tab)
   const setTab = (t: (typeof TABS)[number][0]): void => useStore.getState().set({ tab: t })
-  const [np, setNp] = useState<'closed' | 'open' | 'closing'>('closed')
+  const np = useStore((s) => s.np)
   const themeMode = useStore((s) => s.settings.themeMode)
   const art = useStore((s) => current(s)?.artworkUrl ?? null)
 
   useEffect(() => {
     void (async () => {
       const d = (await window.nota.storeGet()) as Partial<ReturnType<typeof useStore.getState>>
-      const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], offlineLocation: 'app' as const, updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, closeToTray: true, ...(d.settings ?? {}) }
+      const settings = { themeMode: 'system' as const, hideShortTracks: true, folders: [], offlineLocation: 'app' as const, updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, trayOnClose: false, ...(d.settings ?? {}) }
       useStore.getState().set({ settings, favorites: d.favorites ?? [], playlists: d.playlists ?? [], online: d.online ?? {}, overrides: d.overrides ?? {}, offline: d.offline ?? {}, stats: d.stats ?? {}, recent: d.recent ?? [], resume: d.resume ?? null, shuffle: d.shuffle ?? false, repeat: d.repeat ?? 'off', volume: d.volume ?? 1 })
       applyVolume()
       window.nota.onScanProgress((n) => useStore.getState().set({ scanCount: n }))
       initMediaKeys()
-      window.nota.setCloseToTray(settings.closeToTray)
+      window.nota.setCloseToTray(settings.trayOnClose)
       window.nota.setCacheLimit(settings.streamCacheMb)
       window.nota.onMedia((c) => {
         if (c === 'mini') setMini(true)
-        else if (c === 'tray-hint' && !localStorage.getItem('trayHint')) { localStorage.setItem('trayHint', '1'); notify('Nota keeps playing in the tray. Right-click the tray icon to quit.') }
+        else if (c === 'mini-off') useStore.getState().set({ mini: false })
       })
       window.nota.onDownloadProgress((id, pct) => { const s = useStore.getState(); s.set({ downloads: { ...s.downloads, [id]: pct } }) })
       if (settings.folders.length) await rescan(settings.folders)
@@ -65,7 +65,10 @@ export function App() {
       if (e.code === 'Space' && !typing && el.tagName !== 'BUTTON' && el.tagName !== 'A' && !el.isContentEditable) { e.preventDefault(); toggle() }
       else if (e.ctrlKey && e.code === 'ArrowRight') next()
       else if (e.ctrlKey && e.code === 'ArrowLeft') prev()
-      else if (e.code === 'Escape') setNp((s) => (s === 'open' ? 'closing' : s))
+      else if (e.code === 'Escape') {
+        if (useStore.getState().mini) setMini(false)
+        else if (useStore.getState().np === 'open') closePlayer()
+      }
     }
     window.addEventListener('keydown', onKey)
     return () => window.removeEventListener('keydown', onKey)
@@ -128,7 +131,7 @@ export function App() {
       <LensDefs />
       <div className="app" inert={np !== 'closed'}>
         <div className="titlebar"><img src={logo} alt="" />Nota</div>
-        <GlassSurface className="sidebar">
+        <aside className="sidebar">
           <nav aria-label="Main" className="side-nav">
             <span className="lens" style={{ transform: `translateY(${idx * NAV_STEP}px)` }} />
             {TABS.map(([id, label, icon]) => (
@@ -140,11 +143,11 @@ export function App() {
           <div className="side-foot">
             <button className="nav" onClick={() => setMini(true)} title="Mini player"><Icon name="mini" size={22} />Mini player</button>
           </div>
-        </GlassSurface>
+        </aside>
         <main className="content"><div className="screen" key={tab}><Screen /></div></main>
-        <PlayerBar onOpen={() => setNp('open')} />
+        <PlayerBar onOpen={openPlayer} />
       </div>
-      {np !== 'closed' && <NowPlaying closing={np === 'closing'} onClose={() => setNp('closing')} onClosed={() => setNp('closed')} />}
+      {np !== 'closed' && <NowPlaying closing={np === 'closing'} onClose={closePlayer} onClosed={() => useStore.getState().set({ np: 'closed' })} />}
       <Toast />
     </>
   )
