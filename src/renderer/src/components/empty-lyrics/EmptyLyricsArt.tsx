@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import { useEffect, useState } from 'react'
 import { EMPTY_LYRICS_SCENES } from './index'
+import { LottieScene } from './LottieScene'
 
 let lastSceneId = ''
 
@@ -12,7 +13,7 @@ function pickSceneIndex(): number {
   return chosen.i
 }
 
-/** Displays a randomly chosen, click-to-cycle modular SVG/CSS scene when no lyrics are found. */
+/** Displays a randomly chosen, click-to-cycle Lottie animation inside a Liquid Glass stage when no lyrics are found. */
 export function EmptyLyricsArt({ seed }: { seed?: string }) {
   const [idx, setIdx] = useState<number>(() => pickSceneIndex())
 
@@ -22,7 +23,6 @@ export function EmptyLyricsArt({ seed }: { seed?: string }) {
 
   if (!EMPTY_LYRICS_SCENES.length) return null
   const scene = EMPTY_LYRICS_SCENES[idx % EMPTY_LYRICS_SCENES.length]
-  const SceneComponent = scene.Component
 
   const cycle = (): void => {
     const next = (idx + 1) % EMPTY_LYRICS_SCENES.length
@@ -37,18 +37,10 @@ export function EmptyLyricsArt({ seed }: { seed?: string }) {
       onClick={cycle}
       title={`${scene.label} (click to switch)`}
       aria-label={`${scene.label}. Click to switch animation.`}
-      style={{
-        background: 'none',
-        border: 'none',
-        padding: 0,
-        margin: '0 auto 6px',
-        display: 'grid',
-        placeItems: 'center',
-        cursor: 'pointer',
-        color: 'inherit'
-      }}
     >
-      <SceneComponent />
+      <div className="empty-lyrics-stage">
+        <LottieScene load={scene.load} />
+      </div>
     </button>
   )
 }
