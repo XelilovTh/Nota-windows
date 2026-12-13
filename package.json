@@ -16,6 +16,8 @@
     "pack": "node scripts/fetch-ytdlp.mjs --if-missing && electron-vite build && electron-builder --win --dir"
   },
   "devDependencies": {
+    "@emnapi/core": "^2.0.0-beta.2",
+    "@emnapi/runtime": "^2.0.0-beta.2",
     "@types/node": "^26.6.12",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
