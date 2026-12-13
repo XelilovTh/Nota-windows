@@ -7,3 +7,5 @@ release/
 *.pfx
 *.jks
 *.keystore
+resources/bin/
+build/icon-src.png

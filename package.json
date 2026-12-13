@@ -11,7 +11,9 @@
     "build": "electron-vite build",
     "preview": "electron-vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.node.json && tsc --noEmit -p tsconfig.web.json",
-    "dist": "electron-vite build && electron-builder --win"
+    "dist": "node scripts/fetch-ytdlp.mjs --if-missing && electron-vite build && electron-builder --win",
+    "fetch:ytdlp": "node scripts/fetch-ytdlp.mjs",
+    "pack": "node scripts/fetch-ytdlp.mjs --if-missing && electron-vite build && electron-builder --win --dir"
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
@@ -30,5 +32,45 @@
     "react-dom": "^19.3.1",
     "youtubei.js": "^18.3.0",
     "zustand": "^5.1.0"
+  },
+  "build": {
+    "appId": "com.xelilovth.nota.windows",
+    "productName": "Nota",
+    "copyright": "GPL-3.0-or-later",
+    "directories": {
+      "output": "release",
+      "buildResources": "build"
+    },
+    "files": [
+      "out/**/*",
+      "package.json"
+    ],
+    "extraResources": [
+      {
+        "from": "resources/bin",
+        "to": "bin",
+        "filter": [
+          "yt-dlp.exe"
+        ]
+      }
+    ],
+    "win": {
+      "target": [
+        {
+          "target": "nsis",
+          "arch": [
+            "x64"
+          ]
+        }
+      ],
+      "icon": "build/icon.ico",
+      "artifactName": "Nota-Windows-${version}-setup.${ext}"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "perMachine": false,
+      "shortcutName": "Nota"
+    }
   }
 }
