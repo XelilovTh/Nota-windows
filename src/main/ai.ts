@@ -2,7 +2,7 @@
 import { app, safeStorage } from 'electron'
 import { join, extname } from 'path'
 import { readFile, writeFile, mkdir, stat } from 'fs/promises'
-import { whisperToLrc } from './lrc'
+import { whisperToLrc, normalizeLrcOutput } from './lrc'
 
 export type Provider = 'gemini' | 'groq'
 const keysFile = (): string => join(app.getPath('userData'), 'keys.json')
@@ -48,10 +48,23 @@ export async function transcribeGroq(file: string): Promise<string> {
   return lrc
 }
 
+const GEMINI_SYSTEM = [
+  'You are an audio lyric transcriber. Output ONLY synchronized lyrics in Enhanced LRC format.',
+  'Rules:',
+  '- Output one short sung phrase per line (roughly 4 to 10 words, breaking at natural musical or breath pauses).',
+  '- Format each line as: [mm:ss.xx]<mm:ss.xx>word <mm:ss.xx>word ...',
+  '- NEVER return a prose paragraph or join multiple phrases onto one line.',
+  '- If word-level timing is uncertain, output standard line-by-line LRC instead: [mm:ss.xx]phrase',
+  '- No commentary, no headers, no code fences, no translations.',
+  '- If the audio has no sung vocals, output exactly: INSTRUMENTAL',
+  '',
+  'Example:',
+  '[00:12.40]<00:12.40>Walking <00:12.85>down <00:13.10>the <00:13.35>quiet <00:13.80>street',
+  '[00:15.20]<00:15.20>City <00:15.65>lights <00:16.05>beneath <00:16.50>my <00:16.90>feet'
+].join('\n')
+
 const GEMINI_PROMPT = (title: string, artist: string): string =>
-  `Transcribe the sung lyrics of "${title}" by ${artist} with word-level timing. Output ONLY lines in Enhanced LRC format: ` +
-  `[mm:ss.xx]<mm:ss.xx>word <mm:ss.xx>word ... (one line per sung phrase; each word prefixed by its start time). ` +
-  `No commentary, no code fences, no translations. If the track has no vocals, output exactly: INSTRUMENTAL`
+  `Transcribe the sung lyrics of "${title}" by ${artist} into line-by-line Enhanced LRC.`
 
 export async function transcribeGemini(file: string, title: string, artist: string): Promise<string> {
   const key = await getKey('gemini')
@@ -61,12 +74,17 @@ export async function transcribeGemini(file: string, title: string, artist: stri
   const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
-    body: JSON.stringify({ contents: [{ parts: [{ inline_data: { mime_type: MIME[extname(file).toLowerCase()] ?? 'audio/mpeg', data } }, { text: GEMINI_PROMPT(title, artist) }] }] }),
+    body: JSON.stringify({
+      system_instruction: { parts: [{ text: GEMINI_SYSTEM }] },
+      contents: [{ parts: [{ inline_data: { mime_type: MIME[extname(file).toLowerCase()] ?? 'audio/mpeg', data } }, { text: GEMINI_PROMPT(title, artist) }] }],
+      generationConfig: { temperature: 0.1 }
+    }),
     signal: AbortSignal.timeout(180_000)
   })
   if (!r.ok) throw new Error(`Gemini HTTP ${r.status}`)
   const j: any = await r.json()
-  const text: string = (j.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('').replace(/```[a-z]*\n?/gi, '').trim()
+  const raw: string = (j.candidates?.[0]?.content?.parts ?? []).map((p: any) => p.text ?? '').join('')
+  const text = normalizeLrcOutput(raw)
   if (!text || /^INSTRUMENTAL$/i.test(text)) throw new Error('INSTRUMENTAL')
   return text
 }
