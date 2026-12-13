@@ -37,3 +37,18 @@ input[type=range] { accent-color: var(--primary); }
 .check { display: block; margin-top: var(--section-gap); }
 .scrim { position: fixed; inset: 0; background: var(--sheet-scrim); display: grid; place-items: center; } .dialog { padding: var(--card-pad); min-width: 320px; }
 ::-webkit-scrollbar { width: 10px; } ::-webkit-scrollbar-thumb { background: var(--container-highest); border-radius: var(--radius-pill); }
+
+.icon { padding: 4px 8px; border-radius: var(--radius-pill); opacity: .7; } .icon:hover { opacity: 1; background: var(--glass-subtle); }
+.menu { display: flex; flex-direction: column; gap: 4px; } .menu button { text-align: left; padding: 8px 12px; border-radius: var(--radius); } .menu button:hover { background: var(--glass-subtle); }
+.wrap { flex-wrap: wrap; }
+.np { position: fixed; inset: 0; z-index: 10; background: var(--bg); display: grid; grid-template-columns: 1fr 1fr; gap: var(--section-gap); padding: 56px var(--screen-pad) var(--screen-pad); overflow: hidden; }
+.np-bg { position: absolute; inset: -40px; background-size: cover; background-position: center; filter: blur(80px) saturate(140%); opacity: .35; z-index: -1; }
+.np-close { position: absolute; top: 8px; left: 12px; font-size: 24px; } .np-left { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; }
+.np-left .art { width: min(320px, 38vh); height: min(320px, 38vh); border-radius: var(--radius-lg); } .np-title { font-size: 24px; font-weight: 600; }
+.np-left .seek { width: 100%; max-width: 420px; }
+.np-right { display: flex; flex-direction: column; overflow: hidden; padding: var(--card-pad); }
+.tabs { display: flex; gap: var(--gap); margin-bottom: var(--gap); } .tabs button { padding: 6px 14px; border-radius: var(--radius-pill); color: var(--on-surface-variant); } .tabs .sel { background: var(--lens-fill); color: var(--on-surface); }
+.lyrics { display: flex; flex-direction: column; min-height: 0; flex: 1; } .ly-tools { display: flex; gap: var(--gap); align-items: center; margin-bottom: var(--gap); } .ly-tools button { padding: 2px 8px; border-radius: var(--radius-pill); background: var(--glass-subtle); }
+.ly-body { overflow-y: auto; flex: 1; padding: 30vh 0; } .ly { font-size: 24px; font-weight: 600; padding: 8px 0; opacity: .35; cursor: pointer; transition: opacity .2s, transform .2s; transform-origin: left; }
+.ly.on { opacity: 1; transform: scale(1.04); } .ly.past { opacity: .5; } .wd { opacity: .45; } .wd.on { opacity: 1; }
+.np .ly-body:has(.row) { padding: 0; }

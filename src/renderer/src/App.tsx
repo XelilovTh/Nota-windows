@@ -3,12 +3,14 @@ import { useStore, persist } from './state/store'
 import { initMediaKeys } from './state/player'
 import { PlayerBar } from './components/PlayerBar'
 import { GlassSurface } from './components/Glass'
+import { NowPlaying } from './components/NowPlaying'
 import { Home, Library, Playlists, Search, Settings } from './screens/Screens'
 
 const TABS = [['home', 'Home', Home], ['playlists', 'Playlists', Playlists], ['search', 'Search', Search], ['library', 'Library', Library], ['settings', 'Settings', Settings]] as const
 
 export function App() {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('home')
+  const [npOpen, setNpOpen] = useState(false)
   const themeMode = useStore((s) => s.settings.themeMode)
 
   useEffect(() => {
@@ -37,7 +39,8 @@ export function App() {
         {TABS.map(([id, label]) => <button key={id} className={`nav ${tab === id ? 'sel' : ''}`} onClick={() => setTab(id)}>{label}</button>)}
       </GlassSurface>
       <main className="content"><Screen /></main>
-      <PlayerBar />
+      <PlayerBar onOpen={() => setNpOpen(true)} />
+      {npOpen && <NowPlaying onClose={() => setNpOpen(false)} />}
     </div>
   )
 }

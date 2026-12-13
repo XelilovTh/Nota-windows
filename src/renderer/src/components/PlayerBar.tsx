@@ -4,13 +4,13 @@ import { GlassSurface } from './Glass'
 import { Art } from './Art'
 import { fmt } from '../util'
 
-export function PlayerBar() {
+export function PlayerBar({ onOpen }: { onOpen: () => void }) {
   const s = useStore()
   const t = current(s)
   const pct = s.durationMs ? (s.positionMs / s.durationMs) * 100 : 0
   return (
     <GlassSurface elevated className="playerbar">
-      <div className="pb-track"><Art track={t} size={52} />
+      <div className="pb-track" style={{ cursor: t ? 'pointer' : undefined }} onClick={() => t && onOpen()}><Art track={t} size={52} />
         <div><div className="title">{t?.title ?? 'Nothing playing'}</div><div className="muted small">{t?.artist ?? ''}</div></div>
       </div>
       <div className="pb-center">

@@ -49,3 +49,14 @@ export async function persist(): Promise<void> {
     shuffle: s.shuffle, repeat: s.repeat, volume: s.volume
   })
 }
+
+export function toggleFavorite(id: number): void {
+  const { favorites, set } = useStore.getState()
+  set({ favorites: favorites.includes(id) ? favorites.filter((x) => x !== id) : [...favorites, id] })
+  void persist()
+}
+export function addToPlaylist(pid: string, id: number): void {
+  const { playlists, set } = useStore.getState()
+  set({ playlists: playlists.map((p) => (p.id === pid && !p.trackIds.includes(id) ? { ...p, trackIds: [...p.trackIds, id] } : p)) })
+  void persist()
+}

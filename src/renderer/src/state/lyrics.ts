@@ -1,0 +1,87 @@
+import type { Track } from '@shared/types'
+
+export interface LyricWord { timeMs: number; text: string }
+export interface LyricLine { timeMs: number; text: string; words?: LyricWord[] }
+export interface Lyrics { synced: boolean; lines: LyricLine[]; source: string }
+
+const TAG = /\[(\d+):(\d+(?:\.\d+)?)\]/g
+const WORD = /<(\d+):(\d+(?:\.\d+)?)>/g
+const ms = (m: string, s: string): number => Math.round((+m * 60 + +s) * 1000)
+
+/** Parses standard LRC, Enhanced LRC (<mm:ss.xx> word tags) or plain text. Timestamps never leak into text. */
+export function parseLrc(raw: string, source: string): Lyrics | null {
+  const lines: LyricLine[] = []
+  let synced = false
+  for (const row of raw.split(/\r?\n/)) {
+    const times = [...row.matchAll(TAG)]
+    const body = row.replace(TAG, '').trim()
+    if (times.length) {
+      synced = true
+      const words: LyricWord[] = [...body.matchAll(/<(\d+):(\d+(?:\.\d+)?)>([^<]*)/g)]
+        .map((m) => ({ timeMs: ms(m[1], m[2]), text: m[3].trim() })).filter((w) => w.text)
+      const text = body.replace(WORD, '').replace(/\s+/g, ' ').trim()
+      for (const t of times) lines.push({ timeMs: ms(t[1], t[2]), text, words: words.length ? words : undefined })
+    } else if (body && !/^\[[a-z]+:/i.test(row)) lines.push({ timeMs: -1, text: body.replace(WORD, '').trim() })
+  }
+  if (!lines.length) return null
+  if (synced) lines.sort((a, b) => a.timeMs - b.timeMs)
+  return { synced, lines: synced ? lines.filter((l) => l.timeMs >= 0) : lines, source }
+}
+
+export function activeLine(l: Lyrics, posMs: number): number {
+  if (!l.synced) return -1
+  let lo = 0, hi = l.lines.length - 1, ans = -1
+  while (lo <= hi) { const m = (lo + hi) >> 1; if (l.lines[m].timeMs <= posMs) { ans = m; lo = m + 1 } else hi = m - 1 }
+  return ans
+}
+
+const mem = new Map<number, Lyrics | null>()
+const key = (id: number): string => `lyrics:${id}`
+
+export function loadCached(id: number): Lyrics | null | undefined {
+  if (mem.has(id)) return mem.get(id)
+  const s = localStorage.getItem(key(id))
+  if (s) { const v = JSON.parse(s) as Lyrics; mem.set(id, v); return v }
+  return undefined
+}
+export function saveLyrics(id: number, l: Lyrics | null): void {
+  mem.set(id, l)
+  if (l) localStorage.setItem(key(id), JSON.stringify(l)); else localStorage.removeItem(key(id))
+}
+
+async function getJson(url: string): Promise<any> {
+  const r = await fetch(url, { headers: { 'Lrclib-Client': 'Nota Windows' } })
+  if (!r.ok) throw new Error(String(r.status))
+  return r.json()
+}
+
+/** Order: cache -> local .lrc next to file -> LRCLIB -> lyrics.ovh. */
+export async function fetchLyrics(t: Track): Promise<Lyrics | null> {
+  const c = loadCached(t.id)
+  if (c !== undefined) return c
+  let out: Lyrics | null = null
+  try {
+    if (t.path) {
+      const raw = await window.nota.readFile(t.path.replace(/\.[^.\\/]+$/, '.lrc'))
+      if (raw) out = parseLrc(raw, 'Local .lrc')
+    }
+    if (!out) {
+      const q = new URLSearchParams({ track_name: t.title, artist_name: t.artist, album_name: t.album, duration: String(Math.round(t.durationMs / 1000)) })
+      let hit: any = null
+      try { hit = await getJson(`https://lrclib.net/api/get?${q}`) } catch { /* fall through to search */ }
+      if (!hit) { const r = await getJson(`https://lrclib.net/api/search?${new URLSearchParams({ track_name: t.title, artist_name: t.artist })}`); hit = r?.[0] }
+      const raw = hit?.syncedLyrics || hit?.plainLyrics
+      if (raw) out = parseLrc(raw, 'LRCLIB')
+    }
+    if (!out) {
+      const j = await getJson(`https://api.lyrics.ovh/v1/${encodeURIComponent(t.artist)}/${encodeURIComponent(t.title)}`)
+      if (j?.lyrics) out = parseLrc(j.lyrics, 'lyrics.ovh')
+    }
+  } catch { /* network error: do not cache a miss */ return null }
+  saveLyrics(t.id, out)
+  return out
+}
+
+export async function importLrc(t: Track, raw: string): Promise<Lyrics | null> {
+  const l = parseLrc(raw, 'Imported .lrc'); saveLyrics(t.id, l); return l
+}

@@ -1,11 +1,16 @@
+import { useState } from 'react'
 import type { Track } from '@shared/types'
 import { Art } from './Art'
-import { useStore, current } from '../state/store'
-import { playQueue } from '../state/player'
+import { GlassDialog } from './Glass'
+import { useStore, current, toggleFavorite, addToPlaylist } from '../state/store'
+import { playQueue, addToQueue } from '../state/player'
 import { fmt } from '../util'
 
 export function TrackList({ tracks }: { tracks: Track[] }) {
   const cur = useStore(current)
+  const fav = useStore((s) => s.favorites)
+  const playlists = useStore((s) => s.playlists)
+  const [menu, setMenu] = useState<Track | null>(null)
   if (!tracks.length) return <p className="muted pad">Nothing here yet.</p>
   return (
     <div className="list">
@@ -13,9 +18,21 @@ export function TrackList({ tracks }: { tracks: Track[] }) {
         <div key={t.id} className={`row ${cur?.id === t.id ? 'active' : ''}`} onDoubleClick={() => playQueue(tracks, i)}>
           <Art track={t} size={40} />
           <div className="grow"><div className="title">{t.title}</div><div className="muted small">{t.artist} · {t.album}</div></div>
+          <button className="icon" onClick={() => toggleFavorite(t.id)}>{fav.includes(t.id) ? '♥' : '♡'}</button>
+          <button className="icon" onClick={() => setMenu(t)}>⋯</button>
           <div className="muted small tnum">{fmt(t.durationMs)}</div>
         </div>
       ))}
+      {menu && <GlassDialog onClose={() => setMenu(null)}>
+        <h2>{menu.title}</h2>
+        <div className="menu">
+          <button onClick={() => { addToQueue(menu, true); setMenu(null) }}>Play next</button>
+          <button onClick={() => { addToQueue(menu); setMenu(null) }}>Add to queue</button>
+          <div className="muted small">Add to playlist</div>
+          {playlists.map((p) => <button key={p.id} onClick={() => { addToPlaylist(p.id, menu.id); setMenu(null) }}>{p.name}</button>)}
+          {!playlists.length && <div className="muted small">Create a playlist first.</div>}
+        </div>
+      </GlassDialog>}
     </div>
   )
 }

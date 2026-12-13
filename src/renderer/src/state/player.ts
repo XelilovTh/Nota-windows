@@ -70,3 +70,13 @@ export function initMediaKeys(): void {
     navigator.mediaSession.setActionHandler('previoustrack', prev)
   }
 }
+
+export function pause(): void { audio.pause() }
+export function addToQueue(t: Track, playNext = false): void {
+  const { queue, index } = st()
+  const q = [...queue]
+  q.splice(playNext ? index + 1 : q.length, 0, t)
+  st().set({ queue: q })
+  if (index < 0) { st().set({ index: 0 }); load() }
+}
+export function jumpTo(i: number): void { st().set({ index: i }); load() }
