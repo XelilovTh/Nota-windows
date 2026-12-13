@@ -9,7 +9,7 @@ import { fmt } from '../util'
 
 let hoverTimer: ReturnType<typeof setTimeout> | undefined
 
-export function TrackList({ tracks, onRemove }: { tracks: Track[]; onRemove?: (id: number) => void }) {
+export function TrackList({ tracks, onRemove, ranked }: { tracks: Track[]; onRemove?: (id: number) => void; ranked?: boolean }) {
   const cur = useStore(current)
   const fav = useStore((s) => s.favorites)
   const playlists = useStore((s) => s.playlists)
@@ -23,6 +23,7 @@ export function TrackList({ tracks, onRemove }: { tracks: Track[]; onRemove?: (i
         <div key={t.id} className={`row ${cur?.id === t.id ? 'active' : ''}`} onDoubleClick={() => playQueue(tracks, i)}
           onMouseEnter={() => { if (t.isOnline && t.onlineId && !offline[t.id]) { clearTimeout(hoverTimer); hoverTimer = setTimeout(() => window.nota.prefetch(t.onlineId as string), 300) } }}
           onMouseLeave={() => clearTimeout(hoverTimer)}>
+          {ranked && <div className="rank tnum">{i + 1}</div>}
           <Art track={t} size={40} />
           <div className="grow"><div className="title">{t.title}</div><div className="muted small">{t.artist} · {t.album}</div></div>
           {t.isOnline && (t.onlineId && t.onlineId in downloads ? <span className="muted small tnum">{downloads[t.onlineId]}%</span> : offline[t.id] ? <span className="badge" title="Available offline">Offline</span> : <span className="badge">Online</span>)}

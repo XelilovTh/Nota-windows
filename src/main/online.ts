@@ -20,6 +20,8 @@ async function yt(): Promise<any> {
   return ytP
 }
 
+export const onlineUri = (id: string): string => 'nota-online:///' + encodeURIComponent(id)
+
 // Online ids are negative so they never collide with local (positive) ids, like on Android.
 export function onlineTrackId(videoId: string): number {
   return -parseInt(createHash('sha1').update(videoId).digest('hex').slice(0, 10), 16)
@@ -32,7 +34,7 @@ export function toTrack(it: any): Track | null {
   if (!videoId) return null
   return {
     id: onlineTrackId(videoId),
-    uri: `nota-online://${videoId}`,
+    uri: onlineUri(videoId),
     title: it.title?.toString?.() ?? it.title ?? 'Unknown',
     artist: (it.artists ?? it.author ? (it.artists?.map((a: any) => a.name).join(', ') || it.author?.name) : '') || 'Unknown artist',
     album: it.album?.name ?? 'YouTube Music',
@@ -105,14 +107,70 @@ export function prefetchStream(videoId: string): void {
 const urlCache = new Map<string, { url: string; exp: number }>()
 const pending = new Map<string, Promise<string>>()
 
-export function resolveStream(videoId: string, fresh = false): Promise<string> {
+/* ---- Charts (Deezer) ----
+ * Entries carry clean metadata but no stream. Their onlineId is "q:<artist> - <title>"; the YouTube video is only
+ * looked up (and cached) when the track is actually played, prefetched or downloaded. */
+const norm = (s: string): string => s.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, ' ').trim()
+const qMatches = new Map<string, string>()
+
+export function chartOnlineId(artist: string, title: string): string { return `q:${artist} - ${title}` }
+
+function score(c: Track, artist: string, title: string, durMs: number): number {
+  const ct = norm(c.title), tt = norm(title), ca = norm(c.artist), ta = norm(artist.split(',')[0])
+  let sc = 0
+  if (ct === tt) sc += 4; else if (ct.includes(tt) || tt.includes(ct)) sc += 2
+  if (ca.includes(ta) || ta.includes(ca)) sc += 3
+  if (durMs && c.durationMs && Math.abs(c.durationMs - durMs) <= 5000) sc += 2
+  if (/live|karaoke|instrumental|cover|remix|slowed|sped/.test(ct) && !/live|karaoke|instrumental|cover|remix|slowed|sped/.test(tt)) sc -= 3
+  return sc
+}
+
+/** Maps a chart entry ("q:" id) to the best-matching YouTube Music video id. Plain video ids pass through. */
+export async function realVideoId(id: string, durMs = 0): Promise<string> {
+  if (!id.startsWith('q:')) return id
+  const hit = qMatches.get(id)
+  if (hit) return hit
+  const [artist, ...rest] = id.slice(2).split(' - ')
+  const title = rest.join(' - ')
+  const cands = await searchOnline(`${artist} ${title}`)
+  const best = cands.map((c) => ({ c, s: score(c, artist, title, durMs) })).sort((a, b) => b.s - a.s)[0]
+  if (!best?.c.onlineId) throw new Error(`No match for ${id}`)
+  qMatches.set(id, best.c.onlineId)
+  return best.c.onlineId
+}
+
+export async function topCharts(genreId: number): Promise<Track[]> {
+  const r = await fetch(`https://api.deezer.com/chart/${genreId}/tracks?limit=100`, { signal: AbortSignal.timeout(15_000) })
+  if (!r.ok) throw new Error(`Deezer HTTP ${r.status}`)
+  const j: any = await r.json()
+  if (j.error) throw new Error(j.error.message ?? 'Deezer error')
+  const seen = new Set<string>()
+  const out: Track[] = []
+  for (const it of j.data ?? []) {
+    const title = String(it.title ?? '').trim(), artist = String(it.artist?.name ?? '').trim()
+    if (!title || !artist) continue
+    const oid = chartOnlineId(artist, title)
+    if (seen.has(oid)) continue
+    seen.add(oid)
+    out.push({
+      id: onlineTrackId(oid), uri: onlineUri(oid), title, artist, album: it.album?.title || 'Online',
+      durationMs: Math.max(0, +it.duration || 0) * 1000, folder: 'Online', isOnline: true, onlineId: oid,
+      artworkUrl: it.album?.cover_big || it.album?.cover_medium || null
+    })
+  }
+  return out
+}
+
+export function resolveStream(id: string, fresh = false): Promise<string> {
+  const videoId = id
   const hit = urlCache.get(videoId)
   if (hit && !fresh && hit.exp > Date.now()) return Promise.resolve(hit.url)
   const inflight = pending.get(videoId)
   if (inflight) return inflight
   const p = (async () => {
+    const real = await realVideoId(videoId)
     const bin = await ytDlpPath()
-    const out = await limited(() => run(bin, ['-g', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--no-warnings', `https://www.youtube.com/watch?v=${videoId}`], 40_000))
+    const out = await limited(() => run(bin, ['-g', '-f', 'bestaudio[ext=m4a]/bestaudio', '--no-playlist', '--no-warnings', `https://www.youtube.com/watch?v=${real}`], 40_000))
     const url = out.split(/\r?\n/).find((l) => l.startsWith('http'))
     if (!url) throw new Error('yt-dlp returned no URL')
     urlCache.set(videoId, { url, exp: Date.now() + 90 * 60_000 })
@@ -145,7 +203,7 @@ export async function proxyStream(videoId: string, range: string | null): Promis
 /** Downloads a whole track to `dir`. Returns the saved file path. */
 export async function downloadTrack(videoId: string, dir: string, onProgress: (pct: number) => void): Promise<string> {
   await mkdir(dir, { recursive: true })
-  const file = join(dir, `${videoId}.m4a`)
+  const file = join(dir, `${await realVideoId(videoId)}.m4a`)
   const tmp = file + '.part'
   const out = createWriteStream(tmp)
   try {

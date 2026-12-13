@@ -4,7 +4,7 @@ import { createReadStream } from 'fs'
 import { Readable } from 'stream'
 import { readFile, writeFile, mkdir, stat, unlink } from 'fs/promises'
 import { scanFolders } from './library'
-import { searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream } from './online'
+import { searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, topCharts } from './online'
 
 protocol.registerSchemesAsPrivileged([
   { scheme: 'nota-file', privileges: { stream: true, supportFetchAPI: true, bypassCSP: true, corsEnabled: true } },
@@ -13,10 +13,23 @@ protocol.registerSchemesAsPrivileged([
 
 // Smoke/QA runs use an isolated profile (seeded from the real store) so they never clash with a running instance.
 if (process.env['NOTA_SMOKE']) app.setPath('userData', join(process.env['NOTA_SMOKE'], 'profile'))
+// Occluded windows stop painting, which makes screenshots stale; QA runs must keep rendering.
+if (process.env['NOTA_SMOKE']) {
+  app.commandLine.appendSwitch('disable-backgrounding-occluded-windows')
+  app.commandLine.appendSwitch('disable-renderer-backgrounding')
+  app.commandLine.appendSwitch('disable-features', 'CalculateNativeWinOcclusion')
+}
 
 const MIME: Record<string, string> = {
   '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.ogg': 'audio/ogg',
   '.opus': 'audio/ogg', '.wav': 'audio/wav', '.wma': 'audio/x-ms-wma', '.jpg': 'image/jpeg', '.png': 'image/png'
+}
+
+/** nota-online:///<encoded id> (new) or nota-online://<videoId> (older saved tracks). */
+function onlineIdFrom(url: string): string {
+  const u = new URL(url)
+  const path = decodeURIComponent(u.pathname.replace(/^\//, ''))
+  return path || u.hostname
 }
 
 let win: BrowserWindow | null = null
@@ -40,7 +53,7 @@ function createWindow(): void {
     backgroundMaterial: 'acrylic',
     titleBarStyle: 'hidden',
     titleBarOverlay: { color: '#00000000', symbolColor: '#ffffff', height: 40 },
-    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false }
+    webPreferences: { preload: join(__dirname, '../preload/index.js'), sandbox: false, backgroundThrottling: !process.env['NOTA_SMOKE'] }
   })
   win.webContents.setWindowOpenHandler(({ url }) => {
     shell.openExternal(url)
@@ -71,9 +84,22 @@ app.whenReady().then(() => {
     return new Response(Readable.toWeb(createReadStream(p, { start, end })) as ReadableStream, { status: 206, headers })
   })
 
-  protocol.handle('nota-online', (req) => proxyStream(new URL(req.url).hostname, req.headers.get('range')).catch(() => new Response('error', { status: 502 })))
+  protocol.handle('nota-online', (req) => proxyStream(onlineIdFrom(req.url), req.headers.get('range')).catch(() => new Response('error', { status: 502 })))
 
   ipcMain.on('online:prefetch', (_e, videoId: string) => prefetchStream(videoId))
+  const chartCache = new Map<number, { at: number; tracks: unknown }>()
+  ipcMain.handle('charts:get', async (_e, genreId: number, force: boolean) => {
+    const hit = chartCache.get(genreId)
+    if (hit && !force && Date.now() - hit.at < 3 * 3600_000) return hit.tracks
+    try {
+      const tracks = await topCharts(genreId)
+      chartCache.set(genreId, { at: Date.now(), tracks })
+      return tracks
+    } catch (e) {
+      if (hit) return hit.tracks // a stale chart beats an error screen
+      throw e
+    }
+  })
   ipcMain.handle('online:search', (_e, q: string) => searchOnline(q))
   ipcMain.handle('online:download', async (e, videoId: string, location: 'app' | 'music') => {
     const dir = location === 'music' ? join(app.getPath('music'), 'Nota') : join(app.getPath('userData'), 'offline')

@@ -7,8 +7,9 @@ import { GlassSurface } from './components/Glass'
 import { NowPlaying } from './components/NowPlaying'
 import { Home, Library, Search, Settings } from './screens/Screens'
 import { Playlists } from './screens/Playlists'
+import { Charts } from './screens/Charts'
 
-const TABS = [['home', 'Home', Home], ['playlists', 'Playlists', Playlists], ['search', 'Search', Search], ['library', 'Library', Library], ['settings', 'Settings', Settings]] as const
+const TABS = [['home', 'Home', Home], ['charts', 'Charts', Charts], ['playlists', 'Playlists', Playlists], ['search', 'Search', Search], ['library', 'Library', Library], ['settings', 'Settings', Settings]] as const
 
 export function App() {
   const [tab, setTab] = useState<(typeof TABS)[number][0]>('home')

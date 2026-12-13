@@ -8,6 +8,7 @@ const api = {
   scan: (folders: string[], hideShort: boolean): Promise<Track[]> => ipcRenderer.invoke('library:scan', folders, hideShort),
   readFile: (p: string): Promise<string | null> => ipcRenderer.invoke('file:read', p),
   prefetch: (videoId: string): void => ipcRenderer.send('online:prefetch', videoId),
+  charts: (genreId: number, force = false): Promise<Track[]> => ipcRenderer.invoke('charts:get', genreId, force),
   searchOnline: (q: string): Promise<Track[]> => ipcRenderer.invoke('online:search', q),
   downloadTrack: (videoId: string, location: 'app' | 'music'): Promise<string> => ipcRenderer.invoke('online:download', videoId, location),
   deleteFile: (uri: string): Promise<boolean> => ipcRenderer.invoke('file:delete', uri),
