@@ -230,7 +230,7 @@ export function Home() {
         </div>
       </div>
     )}
-    {tracks.some((t) => !t.isOnline) && <div className="row-form"><button className="btn" onClick={() => playQueue(shuffled(tracks.filter((t) => !t.isOnline)), 0)}><Icon name="shuffle" size={16} />Shuffle my library</button></div>}
+    {tracks.some((t) => !t.isOnline) && <div className="row-form"><button className="btn-ghost" onClick={() => playQueue(shuffled(tracks.filter((t) => !t.isOnline)), 0)}><Icon name="shuffle" size={16} />Shuffle my library</button></div>}
     <h2>Your music</h2>
     <div className="quick">
       {([['fav', 'Favorites', favCount ? plural(favCount, 'song') : 'Tap ♥ on any song'], ['most', 'Most played', plural(mostCount, 'song')], ['recent', 'Recently played', plural(recent.length, 'song')]] as const).map(([id, label, sub], n) => (
@@ -332,7 +332,6 @@ export function Settings() {
 
     <h2>Window</h2>
     <Setting title="Keep playing in the tray" desc="Off: closing the window quits Nota. On: it hides to the system tray and music continues (right-click the tray icon to quit)."><Switch label="Keep playing in the tray" checked={settings.trayOnClose} onChange={(v) => { save({ trayOnClose: v }); window.nota.setCloseToTray(v) }} /></Setting>
-    <div className="row-form"><button className="btn-ghost" onClick={() => { useStore.getState().set({ mini: true }); window.nota.setMini(true) }}><Icon name="mini" size={16} />Open mini player</button></div>
 
     <AiKeys />
 

@@ -63,8 +63,8 @@ export function Playlists() {
         <button className="btn-ghost" onClick={async () => { const id = await importPlaylist(); if (id) setSel(id) }}><Icon name="upload" size={16} />Import .m3u</button>
         <button className="btn-ghost" onClick={() => setLinkOpen(true)}><Icon name="plus" size={16} />Import link</button></div>
       <div className="grid">
-        {cards.map(([id, label, ts], n) => <Card key={id} index={n} cover={<Mosaic tracks={ts} />} title={label} subtitle={ts.length === 1 ? '1 track' : `${ts.length} tracks`} onOpen={() => setSel(id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} />)}
-        {playlists.map((pl, n) => { const ts = pick(pl.trackIds); return <Card key={pl.id} index={n + 3} cover={<Mosaic tracks={ts} name={pl.name} />} title={pl.name} subtitle={ts.length === 1 ? '1 track' : `${ts.length} tracks`} onOpen={() => setSel(pl.id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} /> })}
+        {cards.map(([id, label, ts], n) => <Card key={id} index={n} cover={<Mosaic tracks={ts} />} title={label} subtitle={ts.length === 1 ? '1 song' : `${ts.length} songs`} onOpen={() => setSel(id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} />)}
+        {playlists.map((pl, n) => { const ts = pick(pl.trackIds); return <Card key={pl.id} index={n + 3} cover={<Mosaic tracks={ts} name={pl.name} />} title={pl.name} subtitle={ts.length === 1 ? '1 song' : `${ts.length} songs`} onOpen={() => setSel(pl.id)} onPlay={ts.length ? () => playQueue(ts, 0) : undefined} /> })}
       </div>
       {linkOpen && <GlassDialog onClose={() => { if (!linkBusy) setLinkOpen(false) }}>
         <button className="icon dialog-x" aria-label="Close" disabled={linkBusy} onClick={() => setLinkOpen(false)}><Icon name="close" size={18} /></button>

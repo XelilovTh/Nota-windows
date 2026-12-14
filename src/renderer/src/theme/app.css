@@ -3040,3 +3040,20 @@ input[type=range].vertical:hover::-webkit-slider-thumb {
 :root[data-theme='light'] .np-video-wrap.ready { opacity: .5; }
 .np-video { filter: saturate(1.35) contrast(1.1); transform: scale(1.03); }
 .np-video-wrap::after { background: radial-gradient(circle at 55% 45%, transparent 35%, var(--bg) 100%); }
+
+/* ============ review fixes: disabled look, calmer lyric blur, tidy controls ============ */
+.btn:disabled { opacity: .42; }
+.ly { filter: blur(calc(min(var(--d, 0), 4) * .75px)); }
+.sleep-btn { min-width: 0; }
+.pb-vol .fav-btn { margin-right: 2px; }
+.pb-vol .fav-btn.on { color: var(--accent); }
+
+/* light theme, Now Playing: secondary text and the active "Video" pill must stay readable on saturated covers */
+:root[data-theme='light'] .np .muted,
+:root[data-theme='light'] .np .small.muted { color: rgba(20, 20, 30, .74); }
+:root[data-theme='light'] .np-right-head .btn-ghost.on { color: color-mix(in srgb, var(--accent) 38%, #1a0a10); background: rgba(255, 255, 255, .5); }
+:root[data-theme='light'] .np .seg button:not(.on),
+:root[data-theme='light'] .np .segmented button:not(.on) { color: rgba(20, 20, 30, .7); }
+:root[data-theme='light'] .ly-tools .chip-src { color: rgba(20, 20, 30, .65); }
+:root[data-theme='light'] .ly-body { --ly-dim: .5; }
+:root[data-theme='light'] .np .tabs button:not(.sel) { color: rgba(20, 20, 30, .72); }

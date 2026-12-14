@@ -133,7 +133,7 @@ export function TrackList({ tracks, onRemove, ranked, onReorder }: Props) {
             </> : <>{t.artist} · {t.album}</>}
           </div>
         </div>
-        {t.isOnline && (t.onlineId && t.onlineId in downloads ? <span className="muted small tnum">{downloads[t.onlineId]}%</span> : offline[t.id] ? <span className="badge" title="Available offline">Offline</span> : <span className="badge">Online</span>)}
+        {t.isOnline && (t.onlineId && t.onlineId in downloads ? <span className="muted small tnum">{downloads[t.onlineId]}%</span> : offline[t.id] ? <span className="badge" title="Available offline">Offline</span> : null)}
         <button className={`icon ${fav.includes(t.id) ? 'on' : ''}`} aria-label={fav.includes(t.id) ? `Remove ${t.title} from favorites` : `Add ${t.title} to favorites`} title="Favorite" onClick={() => { remember(t); toggleFavorite(t.id) }}><Icon name={fav.includes(t.id) ? 'heart' : 'heartO'} size={18} /></button>
         {onRemove && <button className="icon" aria-label={`Remove ${t.title} from playlist`} title="Remove from playlist" onClick={() => onRemove(t.id)}><Icon name="close" size={18} /></button>}
         <button ref={(el) => { refs.current[t.id] = el }} className="icon" aria-label={`More options for ${t.title}`} title="More" onClick={() => setMenu({ track: t, anchor: refs.current[t.id]!.getBoundingClientRect() })}><Icon name="more" size={18} /></button>

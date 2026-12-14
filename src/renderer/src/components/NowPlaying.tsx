@@ -141,7 +141,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
                 ? <button className="on" aria-label="Remove download" title="Available offline — click to remove" onClick={() => void removeDownload(t)}><Icon name="check2" /></button>
                 : <button aria-label="Download for offline" title="Download for offline" onClick={() => void downloadOffline(t)}><Icon name="download" /></button>
           )}
-          <button className={`sleep-btn ${sleepOn ? 'on' : ''}`} onClick={() => setSleepOpen(true)} title="Sleep timer" aria-label="Sleep timer"><Icon name="moon" /><span className="small">{sleepLabel}</span></button>
+          <button className={`sleep-btn ${sleepOn ? 'on' : ''}`} onClick={() => setSleepOpen(true)} title="Sleep timer" aria-label="Sleep timer"><Icon name="moon" />{sleepLabel && <span className="small">{sleepLabel}</span>}</button>
           <div className="np-vol"><button className="icon" aria-label={s.volume ? 'Mute' : 'Unmute'} title="Mute (M)" onClick={toggleMute}><Icon name={s.volume ? 'volume' : 'mute'} size={18} /></button><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
         </div>
       </div>
@@ -154,7 +154,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
             <button className={`btn-ghost ${focus ? 'on' : ''}`} aria-pressed={focus} title="Focus mode" onClick={() => { setFocus((f) => !f); setIdle(false) }}><Icon name="focus" size={16} />{focus ? 'Exit focus' : 'Focus'}</button>
           </div>}
           {panel === 'queue' && s.queue.length > 0 && <div className="queue-actions">
-            <button className="btn-ghost" title="Save the queue as a playlist" onClick={() => { setSaveName(freePlaylistName('Queue')); setSaveOpen(true) }}><Icon name="save" size={16} />Save</button>
+            <button className="btn-ghost" title="Save the queue as a playlist" onClick={() => { setSaveName(freePlaylistName('Queue')); setSaveOpen(true) }}><Icon name="save" size={16} />Save as playlist</button>
             {s.queue.length > 1 && <button className="btn-ghost" onClick={clearUpcoming}>Clear queue</button>}</div>}
         </div>
         {panel === 'lyrics' ? <LyricsPanel track={t} /> : (

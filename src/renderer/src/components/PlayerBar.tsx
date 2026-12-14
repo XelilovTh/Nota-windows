@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-import { useStore, current, persist } from '../state/store'
+import { useStore, current, persist, remember, toggleFavorite } from '../state/store'
 import { toggle, next, prev, seek, setVolume, toggleMute } from '../state/player'
 import { GlassSurface } from './Glass'
 import { Art } from './Art'
@@ -39,7 +39,7 @@ export function PlayerBar({ onOpen }: { onOpen: () => void }) {
           <Range label="Seek" min={0} max={1000} value={prog * 10} onChange={(v) => seek((v / 1000) * s.durationMs)} />
           <span className="tnum small muted">{fmt(s.durationMs)}</span></div>
       </div>
-      <div className="pb-vol"><Visualizer bars={14} className="viz" /><button className="icon" aria-label={s.volume ? 'Mute' : 'Unmute'} title="Mute (M)" onClick={toggleMute}><Icon name={s.volume ? 'volume' : 'mute'} size={18} /></button><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
+      <div className="pb-vol">{t && <button className={`icon fav-btn ${s.favorites.includes(t.id) ? 'on' : ''}`} aria-label={s.favorites.includes(t.id) ? 'Remove from favorites' : 'Add to favorites'} title="Favorite" onClick={() => { remember(t); toggleFavorite(t.id) }}><Icon name={s.favorites.includes(t.id) ? 'heart' : 'heartO'} size={18} /></button>}<Visualizer bars={14} className="viz" /><button className="icon" aria-label={s.volume ? 'Mute' : 'Unmute'} title="Mute (M)" onClick={toggleMute}><Icon name={s.volume ? 'volume' : 'mute'} size={18} /></button><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
     </GlassSurface>
   )
 }
