@@ -12,9 +12,16 @@ function hue(text: string): number {
 
 /** `vt` gives the cover a view-transition-name so it can morph between the player bar and the full player. */
 export function Art({ track, size, vt }: { track: Track | null; size: number; vt?: string }) {
-  const [bad, setBad] = useState<string | null>(null) // a cover that fails to load (dead link, offline) falls back to the generated one
+  // A cover that keeps failing (dead link, offline) falls back to the generated one; transient failures (CDN throttling) are retried first.
+  const [fail, setFail] = useState<{ src: string; n: number }>({ src: '', n: 0 })
+  const tries = fail.src === track?.artworkUrl ? fail.n : 0
+  const bad = tries >= 3
   const s = { width: size, height: size, viewTransitionName: vt }
-  if (track?.artworkUrl && bad !== track.artworkUrl) return <img className="art" style={s} src={track.artworkUrl} alt="" draggable={false} onError={() => setBad(track.artworkUrl)} />
+  if (track?.artworkUrl && !bad) {
+    const src = track.artworkUrl
+    return <img key={tries} className="art" style={s} src={src} alt="" draggable={false} loading="lazy" decoding="async"
+      onError={(e) => { e.currentTarget.style.visibility = 'hidden'; setTimeout(() => setFail((f) => ({ src, n: (f.src === src ? f.n : 0) + 1 })), 1200 * (tries + 1)) }} />
+  }
   if (!track) return <div className="art art-empty" style={s}><Icon name="note" size={Math.round(size * 0.4)} /></div>
   // Generated cover: a gradient from the title+artist and the first letter, so a library without art still looks designed.
   const h = hue(`${track.artist}|${track.title}`)
