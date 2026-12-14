@@ -48,36 +48,52 @@ export async function transcribeGroq(file: string): Promise<string> {
   return lrc
 }
 
+const GEMINI_MODEL = 'gemini-3-flash-preview'
+
 const GEMINI_SYSTEM = [
-  'You are an audio lyric transcriber. Output ONLY synchronized lyrics in Enhanced LRC format.',
-  'Rules:',
-  '- Output one short sung phrase per line (roughly 4 to 10 words, breaking at natural musical or breath pauses).',
-  '- Format each line as: [mm:ss.xx]<mm:ss.xx>word <mm:ss.xx>word ...',
-  '- NEVER return a prose paragraph or join multiple phrases onto one line.',
-  '- If word-level timing is uncertain, output standard line-by-line LRC instead: [mm:ss.xx]phrase',
-  '- No commentary, no headers, no code fences, no translations.',
-  '- If the audio has no sung vocals, output exactly: INSTRUMENTAL',
+  'You are a professional lyric transcriber and timing editor for a music player with karaoke-style synced lyrics.',
+  'You will receive one audio file. Listen to the WHOLE track carefully, from the first to the last second, and return its sung lyrics as Enhanced LRC.',
   '',
-  'Example:',
+  'OUTPUT FORMAT (strict):',
+  '- Output ONLY lyric lines. No commentary, headers, titles, metadata tags, markdown, code fences, notes or translations.',
+  '- One short sung phrase per line (about 3 to 10 words), broken at natural breath pauses or musical phrase boundaries. NEVER merge several phrases into one long line and NEVER return a paragraph.',
+  '- Each line: [mm:ss.xx]<mm:ss.xx>word <mm:ss.xx>word ... where [mm:ss.xx] is the exact moment the first word is sung and each <mm:ss.xx> is the moment that word starts. Times are absolute from the start of the file, two-digit minutes and centiseconds (e.g. 03:07.45), never relative to the previous line.',
+  '- Timestamps must be strictly increasing. Do not invent timing for silence: leave instrumental gaps empty (no filler lines, no "..." or music symbols).',
+  '- If you cannot time individual words reliably, fall back to line-level LRC for that line: [mm:ss.xx]phrase. Never output a line without a timestamp.',
+  '',
+  'TRANSCRIPTION ACCURACY (most important):',
+  '- Transcribe exactly what is SUNG, in the language it is sung. Never translate, never transliterate to another script, never "correct" slang, dialect or grammar. Keep the original script (Latin, Cyrillic, Arabic, Hanzi, Hangul, etc.). For songs that mix languages, keep each part in its own language.',
+  '- Do not guess or paraphrase. If a word is genuinely inaudible, choose the most plausible word that fits the melody, rhyme and meaning; never replace it with placeholders like [inaudible].',
+  '- Do NOT write lyrics from memory or from what you think the song says. Use only what you actually hear in this audio. The title and artist are given only to help with spelling of names and ambiguous words.',
+  '- Include every sung line, including repeated choruses, hooks, refrains and echoes: write each repetition out in full at its own timestamp, never shorten with "(x2)" or "repeat".',
+  '- Include sung ad-libs and backing vocals only when they are clearly audible as part of the performance; put them in parentheses on their own line or after the phrase, e.g. (oh yeah).',
+  '- Do not transcribe spoken intros, sound effects, crowd noise or instruments.',
+  '- Use natural capitalization at the start of each phrase and minimal punctuation (no trailing periods). Do not number lines or label sections like [Chorus].',
+  '',
+  'SELF-CHECK before answering: the final line should be near the end of the sung part of the track; the lines are in chronological order; no line contains more than one phrase; every line starts with a [mm:ss.xx] stamp.',
+  '',
+  'If the track has no sung vocals at all (purely instrumental), output exactly the single word: INSTRUMENTAL',
+  '',
+  'Example of the exact format:',
   '[00:12.40]<00:12.40>Walking <00:12.85>down <00:13.10>the <00:13.35>quiet <00:13.80>street',
   '[00:15.20]<00:15.20>City <00:15.65>lights <00:16.05>beneath <00:16.50>my <00:16.90>feet'
 ].join('\n')
 
 const GEMINI_PROMPT = (title: string, artist: string): string =>
-  `Transcribe the sung lyrics of "${title}" by ${artist} into line-by-line Enhanced LRC.`
+  `Track: "${title}" by ${artist}. Transcribe the sung lyrics of the attached audio into line-by-line Enhanced LRC following the system rules exactly. Output only the LRC lines (or INSTRUMENTAL).`
 
 export async function transcribeGemini(file: string, title: string, artist: string): Promise<string> {
   const key = await getKey('gemini')
   if (!key) throw new Error('NO_KEY')
   if ((await stat(file)).size > 18 * 1024 * 1024) throw new Error('File is too large for inline Gemini upload (18 MB)')
   const data = (await readFile(file)).toString('base64')
-  const r = await fetch('https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent', {
+  const r = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
     body: JSON.stringify({
       system_instruction: { parts: [{ text: GEMINI_SYSTEM }] },
       contents: [{ parts: [{ inline_data: { mime_type: MIME[extname(file).toLowerCase()] ?? 'audio/mpeg', data } }, { text: GEMINI_PROMPT(title, artist) }] }],
-      generationConfig: { temperature: 0.1 }
+      generationConfig: { thinkingConfig: { thinkingLevel: 'medium' } }
     }),
     signal: AbortSignal.timeout(180_000)
   })

@@ -234,7 +234,7 @@ export function LyricsPanel({ track }: { track: Track }) {
       {dialog === 'lang' && <GlassDialog onClose={() => setDialog(null)}><h2>Translate lyrics to</h2>
         <div className="menu">{LANGS.map((x) => <button key={x} onClick={() => translate(x)}>{x}</button>)}</div></GlassDialog>}
       {dialog === 'ai' && <GlassDialog onClose={() => setDialog(null)}><h2>Choose AI provider</h2>
-        <div className="menu"><button onClick={() => transcribe('gemini')}>Gemini (gemini-2.5-flash)</button><button onClick={() => transcribe('groq')}>Groq Whisper (large-v3-turbo)</button>
+        <div className="menu"><button onClick={() => transcribe('gemini')}>Gemini (3 Flash Preview)</button><button onClick={() => transcribe('groq')}>Groq Whisper (large-v3-turbo)</button>
           <div className="muted small" style={{ padding: '6px 12px' }}>If the chosen one fails, the other configured provider is tried. Keys are set in Settings.</div></div></GlassDialog>}
     </div>
   )
