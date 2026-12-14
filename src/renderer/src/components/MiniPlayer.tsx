@@ -4,6 +4,7 @@ import { toggle, next, prev, seek } from '../state/player'
 import { Art } from './Art'
 import { Icon } from './Icon'
 import { Range } from './ui'
+import { Visualizer } from './Visualizer'
 import { fmt } from '../util'
 
 /**
@@ -17,6 +18,7 @@ export function MiniPlayer({ onExpand }: { onExpand: () => void }) {
   const prog = s.durationMs ? (s.positionMs / s.durationMs) * 100 : 0
   return (
     <div className="mini" style={{ ['--art' as string]: t?.artworkUrl ? `url("${t.artworkUrl}")` : 'none' }}>
+      <Visualizer bars={48} className="viz-mini" />
       <div className="mini-grip" title="Drag to move"><span /></div>
       <div className="mini-body">
         <Art track={t} size={76} />

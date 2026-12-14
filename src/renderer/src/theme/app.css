@@ -2995,3 +2995,41 @@ input[type=range].vertical:hover::-webkit-slider-thumb {
     conic-gradient(from 30deg, transparent 0 20%, rgba(255, 255, 255, .22) 25%, transparent 32% 70%, rgba(255, 255, 255, .16) 75%, transparent 82%);
 }
 @media (prefers-reduced-motion: reduce) { .np-art.vinyl .np-art-swap { animation: none; } .fav-btn .burst { display: none; } }
+
+/* ============ lyric themes (More > Style) ============ */
+.ly-body[data-ly-size='s'] .ly { font-size: 24px; }
+.ly-body[data-ly-size='l'] .ly { font-size: 40px; }
+.np.focus .ly-body[data-ly-size='s'] .ly { font-size: 30px; }
+.np.focus .ly-body[data-ly-size='l'] .ly { font-size: 46px; }
+.ly-size-row { display: flex; gap: 4px; padding: 4px 8px 2px; }
+.ly-size-row button { flex: 1; justify-content: center; padding: 6px 4px; font-size: 12px; border-radius: var(--radius-pill); }
+.ly-size-row button.on { background: var(--fill-hover); color: var(--accent); }
+
+.ly-body[data-ly-theme='neon'] .ly { font-weight: 800; letter-spacing: .01em; }
+.ly-body[data-ly-theme='neon'] .ly.on { color: #fff; text-shadow: 0 0 6px color-mix(in srgb, var(--accent) 90%, #fff), 0 0 22px var(--accent), 0 0 46px var(--accent2); }
+.ly-body[data-ly-theme='neon'] .wd { background-image: linear-gradient(90deg, #fff var(--p, 0%), color-mix(in srgb, var(--accent) 42%, transparent) var(--p, 0%)); }
+
+.ly-body[data-ly-theme='serif'] .ly { font-family: Georgia, 'Palatino Linotype', 'Times New Roman', serif; font-weight: 600; font-style: italic; letter-spacing: 0; line-height: 1.32; }
+.ly-body[data-ly-theme='serif'] .ly.on { text-shadow: none; }
+
+.ly-body[data-ly-theme='minimal'] .ly { font-weight: 300; letter-spacing: .01em; filter: none; transform: none; opacity: calc(max(.28, 1 - var(--d, 0) * .22)); }
+.ly-body[data-ly-theme='minimal'] .ly.on { font-weight: 500; text-shadow: none; opacity: 1 !important; }
+
+.ly-body[data-ly-theme='caps'] .ly { text-transform: uppercase; font-weight: 900; letter-spacing: .02em; line-height: 1.12; }
+.ly-body[data-ly-theme='caps'] .ly.on { text-shadow: 0 0 36px color-mix(in srgb, var(--accent) 70%, transparent); }
+
+/* ============ Mica-style sidebar pane (follows Settings > Window material) ============ */
+.app { position: relative; isolation: isolate; }
+.app::before {
+  content: ''; position: absolute; z-index: -1; inset: 0 auto 0 0; width: calc(var(--sidebar-w) + 6px); pointer-events: none;
+  background: linear-gradient(180deg, rgba(255, 255, 255, .06), rgba(255, 255, 255, .02) 60%, rgba(0, 0, 0, .10));
+  border-right: 1px solid var(--line);
+  box-shadow: 14px 0 34px -22px var(--shadow);
+}
+:root[data-theme='light'] .app::before { background: linear-gradient(180deg, rgba(255, 255, 255, .55), rgba(255, 255, 255, .28)); }
+:root[data-material='none'] .app::before { background: var(--container); }
+:root[data-material='mica'] .ambient, :root[data-material='tabbed'] .ambient { opacity: .55; }
+
+/* ============ mini player: waveform along the bottom edge ============ */
+.mini .viz-mini { position: absolute; left: 0; right: 0; bottom: 0; width: 100%; height: 52px; z-index: -1; opacity: .38; pointer-events: none; -webkit-mask-image: linear-gradient(to top, #000 15%, transparent); mask-image: linear-gradient(to top, #000 15%, transparent); }
+.mini .viz-mini.idle { opacity: .14; }

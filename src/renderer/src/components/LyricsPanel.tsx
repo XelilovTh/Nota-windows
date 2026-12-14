@@ -11,12 +11,18 @@ import { EmptyLyricsArt } from './empty-lyrics'
 
 const LANGS = ['English', 'Russian', 'Azerbaijani', 'Turkish']
 
+const LY_THEMES: [string, string][] = [['classic', 'Classic'], ['neon', 'Neon glow'], ['serif', 'Serif book'], ['minimal', 'Minimal light'], ['caps', 'Bold caps']]
+
 export function LyricsPanel({ track }: { track: Track }) {
   const pos = useStore((s) => s.positionMs)
   const playing = useStore((s) => s.playing)
   const offline = useStore((s) => s.offline)
   const [lyrics, setLyrics] = useState<Lyrics | null>(null)
   const [loading, setLoading] = useState(true)
+  const [lyTheme, setLyTheme] = useState(() => localStorage.getItem('ly:theme') || 'classic')
+  const [lySize, setLySize] = useState(() => localStorage.getItem('ly:size') || 'm')
+  const pickTheme = (v: string): void => { setLyTheme(v); localStorage.setItem('ly:theme', v) }
+  const pickSize = (v: string): void => { setLySize(v); localStorage.setItem('ly:size', v) }
   const [netError, setNetError] = useState(false)
   const [confirmDel, setConfirmDel] = useState(false)
   const [offset, setOffset] = useState(0)
@@ -190,6 +196,10 @@ export function LyricsPanel({ track }: { track: Track }) {
       {more && (
         <Popover anchor={more} onClose={() => setMore(null)}>
           <div className="menu">
+            <div className="label">Style</div>
+            {LY_THEMES.map(([id, name]) => <button key={id} onClick={() => pickTheme(id)}>{name}{lyTheme === id ? <span className="mi-check"><Icon name="check2" size={16} /></span> : null}</button>)}
+            <div className="ly-size-row" role="group" aria-label="Lyrics size">{(['s', 'm', 'l'] as const).map((z) => <button key={z} className={lySize === z ? 'on' : ''} aria-pressed={lySize === z} onClick={() => pickSize(z)}>{z === 's' ? 'Small' : z === 'm' ? 'Medium' : 'Large'}</button>)}</div>
+            <hr />
             {lyrics?.synced && <><div className="label">Timing</div>
               <button onClick={() => setOffset(offset - 500)}>Lyrics earlier (−0.5 s)</button>
               <button onClick={() => setOffset(offset + 500)}>Lyrics later (+0.5 s){offset ? <span className="mi-check tnum">{(offset / 1000).toFixed(1)}s</span> : null}</button><hr /></>}
@@ -202,7 +212,7 @@ export function LyricsPanel({ track }: { track: Track }) {
         </Popover>
       )}
       {busy && <p className="muted small">{busy}</p>}
-      <div className={`ly-body ${readingAhead ? 'reading-ahead' : ''}`} ref={box} onWheel={markReadingAhead} onPointerDown={markReadingAhead}>
+      <div className={`ly-body ${readingAhead ? 'reading-ahead' : ''}`} data-ly-theme={lyTheme} data-ly-size={lySize} ref={box} onWheel={markReadingAhead} onPointerDown={markReadingAhead}>
         {loading && <><div className="skeleton" /><div className="skeleton" style={{ width: '80%' }} /><div className="skeleton" style={{ width: '65%' }} /></>}
         {!loading && !lyrics && (
           <div className="ly-note">
@@ -234,7 +244,7 @@ export function LyricsPanel({ track }: { track: Track }) {
       {dialog === 'lang' && <GlassDialog onClose={() => setDialog(null)}><h2>Translate lyrics to</h2>
         <div className="menu">{LANGS.map((x) => <button key={x} onClick={() => translate(x)}>{x}</button>)}</div></GlassDialog>}
       {dialog === 'ai' && <GlassDialog onClose={() => setDialog(null)}><h2>Choose AI provider</h2>
-        <div className="menu"><button onClick={() => transcribe('gemini')}>Gemini (3 Flash Preview)</button><button onClick={() => transcribe('groq')}>Groq Whisper (large-v3-turbo)</button>
+        <div className="menu"><button onClick={() => transcribe('gemini')}>Gemini (3.1 Flash-Lite, falls back to 3 Flash)</button><button onClick={() => transcribe('groq')}>Groq Whisper (large-v3-turbo)</button>
           <div className="muted small" style={{ padding: '6px 12px' }}>If the chosen one fails, the other configured provider is tried. Keys are set in Settings.</div></div></GlassDialog>}
     </div>
   )

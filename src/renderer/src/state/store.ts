@@ -8,7 +8,7 @@ export type TabId = 'home' | 'charts' | 'playlists' | 'search' | 'library' | 'se
 export type ThemeMode = 'system' | 'light' | 'dark'
 export interface Eq { on: boolean; preset: string; gains: number[] }
 export interface Settings {
-  themeMode: ThemeMode; hideShortTracks: boolean; folders: string[]; offlineLocation: 'app' | 'music'; updateCheck: boolean; crossfadeSec: number; streamCacheMb: number; trayOnClose: boolean; accent: string
+  themeMode: ThemeMode; hideShortTracks: boolean; folders: string[]; offlineLocation: 'app' | 'music'; updateCheck: boolean; crossfadeSec: number; streamCacheMb: number; trayOnClose: boolean; accent: string; material: 'acrylic' | 'mica' | 'tabbed' | 'none'
   /** Songs added one by one (drag & drop, imported playlists) that live outside the music folders. */
   files: string[]
   eq: Eq
@@ -18,7 +18,7 @@ export interface Settings {
   gapless: boolean
 }
 export const DEFAULT_SETTINGS: Settings = {
-  themeMode: 'system', hideShortTracks: true, folders: [], offlineLocation: 'app', updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, trayOnClose: false, accent: 'auto',
+  themeMode: 'system', hideShortTracks: true, folders: [], offlineLocation: 'app', updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, trayOnClose: false, accent: 'auto', material: 'acrylic',
   files: [], eq: { on: false, preset: 'flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, normalize: false, gapless: true
 }
 export type LibView = 'songs' | 'albums' | 'artists' | 'folders'

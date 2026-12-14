@@ -5,6 +5,7 @@ import type { Track, M3uItem } from '../shared/types'
 const api = {
   storeGet: (): Promise<Record<string, unknown>> => ipcRenderer.invoke('store:get'),
   storeSetSync: (d: Record<string, unknown>): void => { ipcRenderer.sendSync('store:setSync', d) },
+  setMaterial: (m: string): void => ipcRenderer.send('window:material', m),
   setThemeLight: (light: boolean): void => ipcRenderer.send('theme:light', light),
   storeSet: (d: Record<string, unknown>): Promise<void> => ipcRenderer.invoke('store:set', d),
   pickFolders: (): Promise<string[]> => ipcRenderer.invoke('library:pick'),

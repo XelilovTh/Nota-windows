@@ -295,6 +295,8 @@ export function Settings() {
     <h2>Appearance</h2>
     <Setting title="Theme" desc="Follow Windows or pick one."><Select label="Theme" value={settings.themeMode} onChange={(v) => save({ themeMode: v as ThemeMode })} options={[['system', 'System'], ['dark', 'Dark'], ['light', 'Light']]} /></Setting>
 
+    <Setting title="Window material" desc="Windows 11 backdrop behind the app: Mica is calm and follows your wallpaper, Acrylic is frosted glass."><Select label="Window material" value={settings.material ?? 'acrylic'} onChange={(v) => save({ material: v as typeof settings.material })} options={[['acrylic', 'Acrylic'], ['mica', 'Mica'], ['tabbed', 'Mica Alt'], ['none', 'Solid']]} /></Setting>
+
     <Setting title="Accent colour" desc="Follow the album art, or pick a fixed colour scheme.">
       <div className="swatches" role="radiogroup" aria-label="Accent colour">
         <button role="radio" aria-checked={settings.accent === 'auto'} className={`swatch auto ${settings.accent === 'auto' ? 'on' : ''}`} title="Auto (from album art)" onClick={() => save({ accent: 'auto' })}>Auto</button>

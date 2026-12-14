@@ -140,6 +140,12 @@ export function App() {
     return () => mq.removeEventListener('change', apply)
   }, [themeMode])
 
+  const material = useStore((s) => s.settings.material) ?? 'acrylic'
+  useEffect(() => {
+    document.documentElement.setAttribute('data-material', material)
+    window.nota.setMaterial(material)
+  }, [material])
+
   // Accent colors follow the cover art (or a fixed palette chosen in Settings); they cross-fade because
   // --accent/--accent2 are registered properties.
   const accentPref = useStore((s) => s.settings.accent)

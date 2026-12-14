@@ -322,6 +322,10 @@ app.whenReady().then(() => {
     try { mkdirSync(app.getPath('userData'), { recursive: true }); writeFileSync(storePath() + '.tmp', JSON.stringify(data)); renameSync(storePath() + '.tmp', storePath()) } catch { /* best effort */ }
     e.returnValue = true
   })
+  ipcMain.on('window:material', (_e, m: string) => {
+    const ok = ['acrylic', 'mica', 'tabbed', 'none'].includes(m) ? (m as 'acrylic' | 'mica' | 'tabbed' | 'none') : 'acrylic'
+    try { win?.setBackgroundMaterial(ok) } catch { /* needs Windows 11 22H2+ */ }
+  })
   ipcMain.on('theme:light', (_e, light: boolean) => {
     try { win?.setTitleBarOverlay({ color: '#00000000', symbolColor: light ? '#111111' : '#ffffff', height: 40 }) } catch { /* not supported */ }
   })
