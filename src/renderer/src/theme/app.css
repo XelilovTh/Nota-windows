@@ -2968,3 +2968,30 @@ input[type=range].vertical:hover::-webkit-slider-thumb {
   right: 14%;
   bottom: 14%;
 }
+/* ============ visual polish: bass-reactive backdrop, favourite burst, vinyl mode ============ */
+.np-bg-canvas { opacity: calc(.42 + var(--bass, 0) * .45); transition: opacity .25s linear; }
+
+.fav-btn { position: relative; }
+.fav-btn.on svg { animation: heartPop .5s var(--spring); }
+.fav-btn .burst {
+  position: absolute; left: 50%; top: 50%; width: 6px; height: 6px; margin: -3px 0 0 -3px; border-radius: 50%; pointer-events: none;
+  color: var(--accent);
+  box-shadow: 0 -22px 0 0 currentColor, 19px -11px 0 0 var(--accent2), 19px 11px 0 0 currentColor, 0 22px 0 0 var(--accent2), -19px 11px 0 0 currentColor, -19px -11px 0 0 var(--accent2);
+  animation: favBurst .65s var(--ease-out) forwards;
+}
+@keyframes favBurst { from { opacity: 1; transform: scale(.2); } to { opacity: 0; transform: scale(1.35); } }
+@keyframes heartPop { 0% { transform: scale(.6); } 55% { transform: scale(1.35); } 100% { transform: scale(1); } }
+
+@keyframes vinylSpin { to { transform: rotate(360deg); } }
+.np-art.vinyl .art { border-radius: 50% !important; }
+.np-art.vinyl::before { border-radius: 50%; }
+.np-art.vinyl .np-art-swap { border-radius: 50%; animation: artSwap .35s var(--ease-out) both, vinylSpin 18s linear infinite; animation-play-state: running, running; }
+.np-art.vinyl.paused .np-art-swap { animation-play-state: running, paused; }
+.np-art.vinyl::after {
+  border-radius: 50%; mix-blend-mode: normal;
+  background:
+    radial-gradient(circle at center, #0b0b0f 0 4.5%, rgba(255, 255, 255, .55) 4.6% 5.4%, transparent 5.6%),
+    repeating-radial-gradient(circle at center, transparent 0 3px, rgba(0, 0, 0, .13) 3px 4px),
+    conic-gradient(from 30deg, transparent 0 20%, rgba(255, 255, 255, .22) 25%, transparent 32% 70%, rgba(255, 255, 255, .16) 75%, transparent 82%);
+}
+@media (prefers-reduced-motion: reduce) { .np-art.vinyl .np-art-swap { animation: none; } .fav-btn .burst { display: none; } }

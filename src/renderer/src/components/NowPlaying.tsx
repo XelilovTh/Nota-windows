@@ -32,6 +32,9 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
   const [drag, setDrag] = useState<number | null>(null)
   const [dropAt, setDropAt] = useState<number | null>(null)
   const art = useRef<HTMLDivElement>(null)
+  const root = useRef<HTMLDivElement>(null)
+  const [vinyl, setVinyl] = useState(() => localStorage.getItem('np:vinyl') === '1')
+  const [burst, setBurst] = useState(0)
   const idleTimer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const morph = canMorph()
   // The cover leans toward the pointer (a little parallax, resets when it leaves).
@@ -69,7 +72,7 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
   useEffect(() => {
     const el = art.current
     if (!s.playing || matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      el?.style.setProperty('--bass', '0')
+      el?.style.setProperty('--bass', '0'); root.current?.style.setProperty('--bass', '0')
       return
     }
     let raf = 0
@@ -83,11 +86,12 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
         const raw = ((buf[0] ?? 0) + (buf[1] ?? 0) + (buf[2] ?? 0) + (buf[3] ?? 0)) / (4 * 255)
         bass = bass * 0.82 + raw * 0.18
         art.current.style.setProperty('--bass', bass.toFixed(3))
+        root.current?.style.setProperty('--bass', bass.toFixed(3))
       }
       raf = requestAnimationFrame(step)
     }
     raf = requestAnimationFrame(step)
-    return () => { cancelAnimationFrame(raf); art.current?.style.setProperty('--bass', '0') }
+    return () => { cancelAnimationFrame(raf); art.current?.style.setProperty('--bass', '0'); root.current?.style.setProperty('--bass', '0') }
   }, [s.playing, t?.id])
   if (!t) return null
   const pct = s.durationMs ? (s.positionMs / s.durationMs) * 100 : 0
@@ -97,14 +101,14 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
   const cycleRepeat = (): void => { s.set({ repeat: s.repeat === 'off' ? 'all' : s.repeat === 'all' ? 'one' : 'off' }); void persist() }
 
   return (
-    <div className={`np ${morph ? '' : closing ? 'np-out' : 'np-in'} ${focus ? 'focus' : ''} ${focus && idle ? 'idle' : ''}`}
+    <div ref={root} className={`np ${morph ? '' : closing ? 'np-out' : 'np-in'} ${focus ? 'focus' : ''} ${focus && idle ? 'idle' : ''}`}
       onPointerMove={wakeControls} onPointerDown={wakeControls}
       onAnimationEnd={(e) => { if (closing && e.target === e.currentTarget) onClosed() }}>
       <MeshBg art={t.artworkUrl ?? undefined} className="np-bg-canvas" />
       <VideoBg trackKey={String(t.id)} title={t.title} artist={t.artist} durationMs={s.durationMs || t.durationMs} playing={s.playing} positionMs={s.positionMs} enabled={videoOn} />
       <button className="np-close" onClick={onClose} title="Close (Esc)" aria-label="Close player"><Icon name="down" size={24} /></button>
       <div className="np-left" onPointerMove={tilt} onPointerLeave={untilt}>
-        <div ref={art} className={`np-art ${s.playing ? '' : 'paused'}`}><div key={t.id} className="np-art-swap"><Art track={t} size={350} vt="np-art" /></div></div>
+        <div ref={art} className={`np-art ${s.playing ? '' : 'paused'} ${vinyl ? 'vinyl' : ''}`}><div key={t.id} className="np-art-swap"><Art track={t} size={350} vt="np-art" /></div></div>
         <div className="np-title title">{t.title}</div>
         <div className="muted">
           {s.buffering ? 'Loading…' : !t.isOnline ? (
@@ -128,7 +132,8 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
           <button className={s.repeat !== 'off' ? 'on' : ''} aria-label={`Repeat: ${s.repeat}`} title={`Repeat: ${s.repeat}`} onClick={cycleRepeat}><Icon name={s.repeat === 'one' ? 'repeatOne' : 'repeat'} /></button>
         </div>
         <div className="controls row2">
-          <button className={s.favorites.includes(t.id) ? 'on' : ''} aria-label={s.favorites.includes(t.id) ? 'Remove from favorites' : 'Add to favorites'} title="Favorite" onClick={() => { remember(t); toggleFavorite(t.id) }}><Icon name={s.favorites.includes(t.id) ? 'heart' : 'heartO'} /></button>
+          <button className={`fav-btn ${s.favorites.includes(t.id) ? 'on' : ''}`} aria-label={s.favorites.includes(t.id) ? 'Remove from favorites' : 'Add to favorites'} title="Favorite" onClick={() => { if (!s.favorites.includes(t.id)) setBurst((n) => n + 1); remember(t); toggleFavorite(t.id) }}><Icon name={s.favorites.includes(t.id) ? 'heart' : 'heartO'} />{burst > 0 && <i key={burst} className="burst" aria-hidden />}</button>
+          <button className={vinyl ? 'on' : ''} aria-label="Vinyl mode" aria-pressed={vinyl} title="Vinyl mode" onClick={() => { const v = !vinyl; setVinyl(v); localStorage.setItem('np:vinyl', v ? '1' : '0') }}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden><circle cx="12" cy="12" r="9.5" /><circle cx="12" cy="12" r="5.5" opacity=".55" /><circle cx="12" cy="12" r="1.8" fill="currentColor" /></svg></button>
           {t.isOnline && (
             t.onlineId && t.onlineId in s.downloads
               ? <button className="on" disabled aria-label={`Downloading ${s.downloads[t.onlineId]}%`} title={`Downloading ${s.downloads[t.onlineId]}%`}><span className="tnum small">{s.downloads[t.onlineId]}%</span></button>
