@@ -10,7 +10,7 @@ import { serveFile } from './files'
 import { translateLines, TARGET_LANGUAGES } from './translate'
 import { artColors } from './colors'
 import { sendFeedback, checkUpdate, openExternalSafe, PRIVACY_URL, type FeedbackCategory } from './web'
-import { keyStatus, setKey, transcribeGemini, transcribeGroq, type Provider } from './ai'
+import { keyStatus, setKey, transcribeGemini, transcribeGroq, transcribeHybrid, type Provider } from './ai'
 import { onlineTrackId, onlineUri } from './online'
 import { cancelResolves, searchOnline, proxyStream, downloadTrack, maybeUpdateYtDlp, prefetchStream, warmup, topCharts, setCacheLimitMb, cacheStats, clearCache, resolveMusicVideo, importPlaylistFromUrl } from './online'
 
@@ -283,15 +283,15 @@ app.whenReady().then(() => {
   ipcMain.handle('keys:status', keyStatus)
   ipcMain.handle('keys:set', (_e, p: Provider, key: string | null) => setKey(p, key))
   // Transcription: tries the chosen provider first, then the other one if it is configured. Returns Enhanced LRC.
-  ipcMain.handle('ai:transcribe', async (_e, fileUri: string, provider: Provider, title: string, artist: string) => {
+  ipcMain.handle('ai:transcribe', async (_e, fileUri: string, provider: Provider | 'hybrid', title: string, artist: string) => {
     const file = decodeURIComponent(new URL(fileUri).pathname.slice(1))
-    const order: Provider[] = provider === 'gemini' ? ['gemini', 'groq'] : ['groq', 'gemini']
+    const order: (Provider | 'hybrid')[] = provider === 'hybrid' ? ['hybrid', 'gemini', 'groq'] : provider === 'gemini' ? ['gemini', 'groq'] : ['groq', 'gemini']
     const status = await keyStatus()
     let lastErr: Error | null = null
     for (const p of order) {
-      if (!status[p]) continue
+      if (p === 'hybrid' ? !(status.gemini && status.groq) : !status[p]) continue
       try {
-        const lrc = p === 'gemini' ? await transcribeGemini(file, title, artist) : await transcribeGroq(file)
+        const lrc = p === 'hybrid' ? await transcribeHybrid(file, title, artist) : p === 'gemini' ? await transcribeGemini(file, title, artist) : await transcribeGroq(file)
         const dir = join(app.getPath('documents'), 'Nota', 'Lyrics')
         await mkdir(dir, { recursive: true })
         await writeFile(join(dir, `${artist} - ${title}`.replace(/[<>:"/|?*]/g, '_') + '.lrc'), lrc)

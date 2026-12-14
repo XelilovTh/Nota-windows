@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import type { Track } from '@shared/types'
+import { useState } from 'react'
 import { Icon } from './Icon'
 
 /** Stable hue (0-359) from text, so a track without a cover always gets the same colours. */
@@ -11,8 +12,9 @@ function hue(text: string): number {
 
 /** `vt` gives the cover a view-transition-name so it can morph between the player bar and the full player. */
 export function Art({ track, size, vt }: { track: Track | null; size: number; vt?: string }) {
+  const [bad, setBad] = useState<string | null>(null) // a cover that fails to load (dead link, offline) falls back to the generated one
   const s = { width: size, height: size, viewTransitionName: vt }
-  if (track?.artworkUrl) return <img className="art" style={s} src={track.artworkUrl} alt="" draggable={false} />
+  if (track?.artworkUrl && bad !== track.artworkUrl) return <img className="art" style={s} src={track.artworkUrl} alt="" draggable={false} onError={() => setBad(track.artworkUrl)} />
   if (!track) return <div className="art art-empty" style={s}><Icon name="note" size={Math.round(size * 0.4)} /></div>
   // Generated cover: a gradient from the title+artist and the first letter, so a library without art still looks designed.
   const h = hue(`${track.artist}|${track.title}`)

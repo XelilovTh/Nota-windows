@@ -2,7 +2,8 @@
 import { app, safeStorage } from 'electron'
 import { join, extname } from 'path'
 import { readFile, writeFile, mkdir, stat } from 'fs/promises'
-import { whisperToLrc, normalizeLrcOutput } from './lrc'
+import { whisperToLrc, normalizeLrcOutput, type WhisperWord } from './lrc'
+import { alignToWhisper, lrcWordLines } from './align'
 
 export type Provider = 'gemini' | 'groq'
 const keysFile = (): string => join(app.getPath('userData'), 'keys.json')
@@ -30,7 +31,7 @@ export async function keyStatus(): Promise<Record<Provider, boolean>> {
 
 const MIME: Record<string, string> = { '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac', '.flac': 'audio/flac', '.ogg': 'audio/ogg', '.opus': 'audio/ogg', '.wav': 'audio/wav' }
 
-export async function transcribeGroq(file: string): Promise<string> {
+async function groqRaw(file: string): Promise<{ segments: any[]; words: any[] }> {
   const key = await getKey('groq')
   if (!key) throw new Error('NO_KEY')
   if ((await stat(file)).size > 24 * 1024 * 1024) throw new Error('File is larger than Groq\'s 25 MB limit')
@@ -43,9 +44,24 @@ export async function transcribeGroq(file: string): Promise<string> {
   const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${key}` }, body: form, signal: AbortSignal.timeout(180_000) })
   if (!r.ok) throw new Error(`Groq HTTP ${r.status}`)
   const j: any = await r.json()
-  const lrc = whisperToLrc(j.segments ?? [], j.words ?? [])
+  return { segments: j.segments ?? [], words: j.words ?? [] }
+}
+
+export async function transcribeGroq(file: string): Promise<string> {
+  const j = await groqRaw(file)
+  const lrc = whisperToLrc(j.segments, j.words)
   if (!lrc) throw new Error('INSTRUMENTAL')
   return lrc
+}
+
+/** Hybrid: Gemini writes the lyrics (better text), Groq Whisper supplies the word timings (reliable clock).
+ *  The Gemini words are aligned onto Whisper's words; if too little matches the result is rejected so the caller can fall back. */
+export async function transcribeHybrid(file: string, title: string, artist: string): Promise<string> {
+  const [text, whisper] = await Promise.all([transcribeGemini(file, title, artist), groqRaw(file)])
+  const words: WhisperWord[] = whisper.words.map((w: any) => ({ word: String(w.word ?? ''), start: +w.start, end: +w.end })).filter((w) => w.word.trim() && Number.isFinite(w.start))
+  const res = alignToWhisper(lrcWordLines(text), words)
+  if (!res.lrc || res.matched < res.total * 0.5) throw new Error('HYBRID_LOW')
+  return res.lrc
 }
 
 /** Tried in order. 3.1 Flash-Lite is the stable, fast default; the preview models transcribe well but often answer 503 (high demand). */

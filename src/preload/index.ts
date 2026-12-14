@@ -29,7 +29,7 @@ const api = {
   languages: (): Promise<string[]> => ipcRenderer.invoke('translate:languages'),
   keyStatus: (): Promise<{ gemini: boolean; groq: boolean }> => ipcRenderer.invoke('keys:status'),
   setKey: (p: 'gemini' | 'groq', key: string | null): Promise<void> => ipcRenderer.invoke('keys:set', p, key),
-  transcribe: (fileUri: string, provider: 'gemini' | 'groq', title: string, artist: string): Promise<{ lrc: string; provider: string }> =>
+  transcribe: (fileUri: string, provider: 'gemini' | 'groq' | 'hybrid', title: string, artist: string): Promise<{ lrc: string; provider: string }> =>
     ipcRenderer.invoke('ai:transcribe', fileUri, provider, title, artist),
   sendFeedback: (category: string, message: string, contact: string): Promise<'sent' | 'rate_limited' | 'failed'> => ipcRenderer.invoke('feedback:send', category, message, contact),
   checkUpdate: (): Promise<{ status: 'available'; version: string; url: string } | { status: 'latest' } | { status: 'error' }> => ipcRenderer.invoke('update:check'),

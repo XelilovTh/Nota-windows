@@ -168,7 +168,7 @@ export function LyricsPanel({ track }: { track: Track }) {
     finally { setBusy(null) }
   }
 
-  const transcribe = async (provider: 'gemini' | 'groq'): Promise<void> => {
+  const transcribe = async (provider: 'gemini' | 'groq' | 'hybrid'): Promise<void> => {
     setDialog(null)
     const file = track.isOnline ? offline[track.id] : track.uri
     if (!file) { notify('Download this track for offline first, then transcribe it.'); return }
@@ -177,6 +177,7 @@ export function LyricsPanel({ track }: { track: Track }) {
       const { lrc, provider: used } = await window.nota.transcribe(file, provider, track.title, track.artist)
       const l = parseLrc(lrc, `AI (${used})`)
       if (l) { saveLyrics(track.id, l); setLyrics(l); setLang(null) }
+      if (provider === 'hybrid' && used !== 'hybrid') notify(`Hybrid was not possible this time; used ${used} instead.`)
     } catch (e) {
       const m = (e as Error).message
       const clean = m.replace(/^Error invoking remote method '[^']+': Error: /, '')
@@ -244,7 +245,7 @@ export function LyricsPanel({ track }: { track: Track }) {
       {dialog === 'lang' && <GlassDialog onClose={() => setDialog(null)}><h2>Translate lyrics to</h2>
         <div className="menu">{LANGS.map((x) => <button key={x} onClick={() => translate(x)}>{x}</button>)}</div></GlassDialog>}
       {dialog === 'ai' && <GlassDialog onClose={() => setDialog(null)}><h2>Choose AI provider</h2>
-        <div className="menu"><button onClick={() => transcribe('gemini')}>Gemini (3.1 Flash-Lite, falls back to 3 Flash)</button><button onClick={() => transcribe('groq')}>Groq Whisper (large-v3-turbo)</button>
+        <div className="menu"><button onClick={() => transcribe('hybrid')}>Gemini text + Whisper timing (recommended)</button><button onClick={() => transcribe('gemini')}>Gemini (3.1 Flash-Lite, falls back to 3 Flash)</button><button onClick={() => transcribe('groq')}>Groq Whisper (large-v3-turbo)</button>
           <div className="muted small" style={{ padding: '6px 12px' }}>If the chosen one fails, the other configured provider is tried. Keys are set in Settings.</div></div></GlassDialog>}
     </div>
   )
