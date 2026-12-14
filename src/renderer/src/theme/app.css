@@ -3077,3 +3077,30 @@ input[type=range].vertical:hover::-webkit-slider-thumb {
 .focus-bar .fb-prog { width: min(420px, 70vw); height: 3px; border-radius: 3px; background: var(--track); overflow: hidden; }
 .focus-bar .fb-prog i { display: block; height: 100%; background: var(--accent); }
 .np.focus.idle .focus-bar { opacity: .35; }
+
+/* ============ review pass 3 ============ */
+.np.focus .np-right { padding-bottom: 120px; }
+.np.focus.idle .focus-bar { opacity: .6; }
+.queue.ly-body {
+  padding: 22px 0;
+  -webkit-mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+  mask-image: linear-gradient(to bottom, transparent 0, #000 22px, #000 calc(100% - 22px), transparent 100%);
+}
+:root:not([data-theme='light']) .eyebrow { color: color-mix(in srgb, var(--accent) 55%, #fff); }
+:root:not([data-theme='light']) .mini .muted { color: rgba(255, 255, 255, .82); }
+:root[data-theme='light'] .mini .muted { color: rgba(20, 20, 30, .78); }
+
+/* ============ review pass 3b ============ */
+.app::before { bottom: calc(var(--player-bar-h) + 8px); border-bottom-right-radius: 0; }
+.mini-grip { justify-content: center; }
+.key-label { flex: 0 0 72px; width: 72px; }
+.np.focus .ly-body { scrollbar-width: none; }
+.np.focus .ly-body::-webkit-scrollbar { display: none; }
+:root[data-theme='light'] .np ::-webkit-scrollbar-thumb { background: rgba(20, 20, 30, .28); }
+:root[data-theme='light'] .np-right-head .btn-ghost.on { background: rgba(255, 255, 255, .3); }
+:root[data-theme='light'] .ly-tools button { background: rgba(255, 255, 255, .42); color: rgba(15, 15, 18, .92); }
+:root[data-theme='light'] .ly-tools .chip-src { color: rgba(15, 15, 18, .72); }
+:root[data-theme='light'] .focus-bar .fb-prog { background: rgba(0, 0, 0, .22); }
+:root[data-theme='light'] .focus-bar .fb-meta { color: rgba(15, 15, 18, .92); }
+.focus-bar .fb-ctl .fb-play { background: var(--primary); color: var(--on-primary); }
+.focus-bar .fb-ctl .fb-play:hover { background: var(--primary); filter: brightness(1.1); }

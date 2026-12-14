@@ -56,7 +56,7 @@ export function Playlists() {
   }
 
   if (sel === null) {
-    const cards: [Sel, string, Track[]][] = [['fav', 'Favorites', auto.fav], ['most', 'Most Played', auto.most], ['recent', 'Recently Played', auto.recent]]
+    const cards: [Sel, string, Track[]][] = [['fav', 'Favorites', auto.fav], ['most', 'Most played', auto.most], ['recent', 'Recently played', auto.recent]]
     return (<><h1>Playlists</h1>
       <h2>New playlist</h2>
       <div className="row-form wrap" style={{ marginBottom: 'var(--section-gap)' }}><input className="field" style={{ marginBottom: 0 }} placeholder="Playlist name" aria-label="Playlist name" maxLength={60} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && create()} /><button className="btn" disabled={!name.trim()} onClick={create}>Create</button>
@@ -80,7 +80,7 @@ export function Playlists() {
 
   const custom = playlists.find((p) => p.id === sel)
   const list = custom ? pick(custom.trackIds) : sel === 'fav' ? auto.fav : sel === 'most' ? auto.most : auto.recent
-  const title = custom?.name ?? (sel === 'fav' ? 'Favorites' : sel === 'most' ? 'Most Played' : 'Recently Played')
+  const title = custom?.name ?? (sel === 'fav' ? 'Favorites' : sel === 'most' ? 'Most played' : 'Recently played')
   const doRename = (): void => {
     if (rename === null) return
     if (!rename.trim()) { notify('Enter a name for the playlist.'); return }
