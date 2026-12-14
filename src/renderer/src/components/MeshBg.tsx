@@ -42,6 +42,23 @@ function colorDist(a: Rgb, b: Rgb): number {
   return dr * dr + dg * dg + db * db
 }
 
+/** Pulls a colour toward a deep, saturated tone (lightness 0.20-0.46, saturation >= 0.62) so bright or pastel covers
+ *  give rich colour instead of a milky wash over the dark veil. Hue is untouched. */
+function richen([r, g, b]: Rgb): Rgb {
+  const R = r / 255, G = g / 255, B = b / 255
+  const max = Math.max(R, G, B), min = Math.min(R, G, B), d = max - min
+  let h = 0
+  if (d) h = max === R ? ((G - B) / d) % 6 : max === G ? (B - R) / d + 2 : (R - G) / d + 4
+  h = (h * 60 + 360) % 360
+  const l0 = (max + min) / 2
+  const s0 = d === 0 ? 0 : d / (1 - Math.abs(2 * l0 - 1))
+  const l = Math.min(0.46, Math.max(0.2, l0))
+  const sat = d === 0 ? 0 : Math.max(0.62, s0)
+  const c = (1 - Math.abs(2 * l - 1)) * sat, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l - c / 2
+  const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x]
+  return [Math.round((r1 + m) * 255), Math.round((g1 + m) * 255), Math.round((b1 + m) * 255)]
+}
+
 /** Picks up to 4 distinct, vibrant colors from an 8x8 RGBA buffer. */
 function pickPalette(data: Uint8ClampedArray): Rgb[] {
   const candidates: { rgb: Rgb; score: number }[] = []
@@ -79,7 +96,7 @@ function sampleArt(src: string): Promise<Rgb[]> {
         const ctx = c.getContext('2d', { willReadFrequently: true })
         if (!ctx) { resolve(fallbackPalette()); return }
         ctx.drawImage(img, 0, 0, SAMPLE_SIZE, SAMPLE_SIZE)
-        const pal = pickPalette(ctx.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data)
+        const pal = pickPalette(ctx.getImageData(0, 0, SAMPLE_SIZE, SAMPLE_SIZE).data).map(richen)
         if (paletteCache.size > 40) paletteCache.clear()
         paletteCache.set(src, pal)
         resolve(pal)
