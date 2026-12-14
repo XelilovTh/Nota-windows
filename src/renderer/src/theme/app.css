@@ -3057,3 +3057,23 @@ input[type=range].vertical:hover::-webkit-slider-thumb {
 :root[data-theme='light'] .ly-tools .chip-src { color: rgba(20, 20, 30, .65); }
 :root[data-theme='light'] .ly-body { --ly-dim: .5; }
 :root[data-theme='light'] .np .tabs button:not(.sel) { color: rgba(20, 20, 30, .72); }
+
+/* ============ second review pass ============ */
+.btn:disabled { background: var(--fill); color: var(--on-surface-variant); box-shadow: none; opacity: .7; filter: none; }
+.pb-track { gap: 10px; }
+.pb-track .fav-btn { flex: none; opacity: .75; }
+.pb-track .fav-btn:hover, .pb-track .fav-btn.on { opacity: 1; }
+.pb-track .fav-btn.on { color: var(--accent); }
+.playerbar .pb-track .art { border-radius: 12px; }
+.np-right-head .btn-ghost.on { color: color-mix(in srgb, var(--accent) 55%, #fff); }
+
+.focus-bar { position: absolute; left: 0; right: 0; bottom: 26px; z-index: 3; display: flex; flex-direction: column; align-items: center; gap: 8px; transition: opacity .5s var(--ease); }
+.focus-bar .fb-meta { font-size: 14px; max-width: min(620px, 80vw); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.focus-bar .fb-meta .title { font-weight: 650; }
+.focus-bar .fb-ctl { display: flex; align-items: center; gap: 10px; }
+.focus-bar .fb-ctl button { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 50%; background: var(--fill); }
+.focus-bar .fb-ctl button:hover { background: var(--fill-hover); }
+.focus-bar .fb-play { background: var(--primary); color: var(--on-primary); }
+.focus-bar .fb-prog { width: min(420px, 70vw); height: 3px; border-radius: 3px; background: var(--track); overflow: hidden; }
+.focus-bar .fb-prog i { display: block; height: 100%; background: var(--accent); }
+.np.focus.idle .focus-bar { opacity: .35; }

@@ -105,6 +105,17 @@ export function NowPlaying({ closing, onClose, onClosed }: Props) {
       onPointerMove={wakeControls} onPointerDown={wakeControls}
       onAnimationEnd={(e) => { if (closing && e.target === e.currentTarget) onClosed() }}>
       <MeshBg art={t.artworkUrl ?? undefined} className="np-bg-canvas" />
+      {focus && (
+        <div className="focus-bar">
+          <div className="fb-meta"><span className="title">{t.title}</span><span className="muted"> · {t.artist}</span></div>
+          <div className="fb-ctl">
+            <button aria-label="Previous" title="Previous" onClick={prev}><Icon name="prev" size={20} /></button>
+            <button className="fb-play" aria-label={s.playing ? 'Pause' : 'Play'} title={s.playing ? 'Pause' : 'Play'} onClick={toggle}><Icon name={s.playing ? 'pause' : 'play'} size={20} /></button>
+            <button aria-label="Next" title="Next" onClick={() => next()}><Icon name="next" size={20} /></button>
+          </div>
+          <div className="fb-prog" aria-hidden><i style={{ width: `${pct}%` }} /></div>
+        </div>
+      )}
       <VideoBg trackKey={String(t.id)} title={t.title} artist={t.artist} durationMs={s.durationMs || t.durationMs} playing={s.playing} positionMs={s.positionMs} enabled={videoOn} />
       <button className="np-close" onClick={onClose} title="Close (Esc)" aria-label="Close player"><Icon name="down" size={24} /></button>
       <div className="np-left" onPointerMove={tilt} onPointerLeave={untilt}>

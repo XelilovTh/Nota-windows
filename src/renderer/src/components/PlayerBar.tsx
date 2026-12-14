@@ -26,6 +26,7 @@ export function PlayerBar({ onOpen }: { onOpen: () => void }) {
         onKeyDown={(e) => { if (t && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); onOpen() } }}>
         <Art track={t} size={58} vt={morph} />
         <div className="grow"><div className="title">{t?.title ?? 'Nothing playing'}</div><div className="muted small title">{s.buffering ? 'Loading…' : t?.artist ?? 'Pick a song to start'}</div></div>
+        {t && <button className={`icon fav-btn ${s.favorites.includes(t.id) ? 'on' : ''}`} aria-label={s.favorites.includes(t.id) ? 'Remove from favorites' : 'Add to favorites'} title="Favorite" onClick={() => { remember(t); toggleFavorite(t.id) }}><Icon name={s.favorites.includes(t.id) ? 'heart' : 'heartO'} size={18} /></button>}
       </div>
       <div className="pb-center">
         <div className="controls">
@@ -39,7 +40,7 @@ export function PlayerBar({ onOpen }: { onOpen: () => void }) {
           <Range label="Seek" min={0} max={1000} value={prog * 10} onChange={(v) => seek((v / 1000) * s.durationMs)} />
           <span className="tnum small muted">{fmt(s.durationMs)}</span></div>
       </div>
-      <div className="pb-vol">{t && <button className={`icon fav-btn ${s.favorites.includes(t.id) ? 'on' : ''}`} aria-label={s.favorites.includes(t.id) ? 'Remove from favorites' : 'Add to favorites'} title="Favorite" onClick={() => { remember(t); toggleFavorite(t.id) }}><Icon name={s.favorites.includes(t.id) ? 'heart' : 'heartO'} size={18} /></button>}<Visualizer bars={14} className="viz" /><button className="icon" aria-label={s.volume ? 'Mute' : 'Unmute'} title="Mute (M)" onClick={toggleMute}><Icon name={s.volume ? 'volume' : 'mute'} size={18} /></button><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
+      <div className="pb-vol"><Visualizer bars={14} className="viz" /><button className="icon" aria-label={s.volume ? 'Mute' : 'Unmute'} title="Mute (M)" onClick={toggleMute}><Icon name={s.volume ? 'volume' : 'mute'} size={18} /></button><Range label="Volume" value={s.volume * 100} onChange={(v) => setVolume(v / 100)} /></div>
     </GlassSurface>
   )
 }
