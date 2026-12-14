@@ -22,7 +22,7 @@ export function Charts() {
     const mine = ++req.current // a newer request (quick genre switching) makes this one stale
     setState('loading')
     window.nota.charts(genre, force)
-      .then((t) => { if (mine !== req.current) return; setTracks(t); setState('ok'); if (t[0]?.onlineId) window.nota.prefetch(t[0].onlineId) })
+      .then((t) => { if (mine !== req.current) return; setTracks(t); setState('ok'); t.slice(0, 4).forEach((x, i) => { if (x.onlineId) setTimeout(() => { if (mine === req.current) window.nota.prefetch(x.onlineId as string) }, i * 2500) }) })
       .catch(() => { if (mine !== req.current) return; setState('error'); notify('Could not load charts. Check your connection.') })
   }
   useEffect(() => { load() }, [genre])
