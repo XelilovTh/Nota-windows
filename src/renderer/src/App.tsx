@@ -32,7 +32,7 @@ function setMini(on: boolean): void { useStore.getState().set({ mini: on }); win
 function DesktopLyricsApp() {
   useEffect(() => {
     const mq = window.matchMedia('(prefers-color-scheme: light)')
-    let mode: 'system' | 'light' | 'dark' = 'system'
+    let mode: 'system' | 'light' | 'dark' = 'dark'
     const apply = (): void => {
       const light = mode === 'system' ? mq.matches : mode === 'light'
       document.documentElement.setAttribute('data-theme', light ? 'light' : 'dark')

@@ -18,7 +18,7 @@ export interface Settings {
   gapless: boolean
 }
 export const DEFAULT_SETTINGS: Settings = {
-  themeMode: 'system', hideShortTracks: true, folders: [], offlineLocation: 'app', updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, trayOnClose: false, accent: 'auto', material: 'acrylic',
+  themeMode: 'dark', hideShortTracks: true, folders: [], offlineLocation: 'app', updateCheck: true, crossfadeSec: 0, streamCacheMb: 500, trayOnClose: false, accent: 'auto', material: 'acrylic',
   files: [], eq: { on: false, preset: 'flat', gains: [0, 0, 0, 0, 0, 0, 0, 0, 0, 0] }, normalize: false, gapless: true
 }
 export type LibView = 'songs' | 'albums' | 'artists' | 'folders'

@@ -1,6 +1,6 @@
 {
   "name": "nota-windows",
-  "version": "0.1.4",
+  "version": "0.1.5",
   "description": "Nota - local & online audio player for Windows",
   "main": "./out/main/index.js",
   "author": "Nota",
